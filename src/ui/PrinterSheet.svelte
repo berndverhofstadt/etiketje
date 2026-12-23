@@ -9,6 +9,14 @@
   let copied = $state("");
   const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+  const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+  const isChromium = /Chrome\//.test(navigator.userAgent);
+  /** Op Linux staat Web Bluetooth standaard uit; websites mogen niet zelf naar deze pagina linken. */
+  const flagUrl = isLinux && isChromium
+    ? `${/Edg\//.test(navigator.userAgent) ? "edge" : "chrome"}://flags/#enable-web-bluetooth`
+    : "";
+  const portDenied = $derived(/open serial port/i.test(app.error));
+
   const connect = async (t: Transport) => {
     if (await app.connect(t)) onclose();
   };
@@ -71,11 +79,17 @@
         <p class="warn">
           {isIos && !Capacitor.isNativePlatform()
             ? app.t("Safari en Chrome op iPhone kunnen niet met Bluetooth-printers praten. Gebruik de iPhone-app van Etiketje.", "Safari and Chrome on iPhone cannot talk to Bluetooth printers. Use the Etiketje iPhone app.")
-            : app.t("Deze browser ondersteunt geen Bluetooth. Gebruik Chrome of Edge. Op Linux moet je mogelijk chrome://flags/#enable-web-bluetooth aanzetten.", "This browser has no Bluetooth support. Use Chrome or Edge. On Linux you may need to enable chrome://flags/#enable-web-bluetooth.")}
+            : flagUrl
+              ? app.t("Bluetooth staat in deze browser nog uit. Open het adres hieronder in een nieuw tabblad, kies Enabled bij Web Bluetooth en herstart de browser.", "Bluetooth is still off in this browser. Open the address below in a new tab, set Web Bluetooth to Enabled and restart the browser.")
+              : app.t("Deze browser ondersteunt geen Bluetooth. Gebruik Chrome of Edge.", "This browser has no Bluetooth support. Use Chrome or Edge.")}
         </p>
+        {#if flagUrl}<pre>{flagUrl}</pre>{/if}
       {/if}
       {#if app.status === "connecting"}<p role="status">{app.t("Verbinden en rol lezen, dit kan enkele seconden duren…", "Connecting and reading the roll, this can take a few seconds…")}</p>{/if}
-      {#if app.error}<p class="warn" role="alert">{app.t("Verbinden lukte niet", "Could not connect")}: {app.error}</p>{/if}
+      {#if app.error}<p class="warn" role="alert">{app.t("Verbinden lukte niet", "Could not connect")}: {app.error}
+        {#if portDenied}{isLinux
+          ? app.t("Je gebruiker mag de USB-poort niet openen, of een ander programma gebruikt ze. Voeg jezelf toe aan de groep dialout en meld opnieuw aan.", "Your user may not open the USB port, or another program is using it. Add yourself to the dialout group and log in again.")
+          : app.t("Sluit andere programma's die de printer gebruiken en probeer opnieuw.", "Close other programs using the printer and try again.")}{/if}</p>{/if}
     {/if}
   </div>
 </Sheet>

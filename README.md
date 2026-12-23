@@ -18,7 +18,7 @@ Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
 | Windows, Linux, macOS, Android | Chrome of Edge, via Bluetooth of (pc) USB | Nog niet op een echte printer getest |
 | iPhone, iPad | iOS-app, want Safari kent geen Web Bluetooth | Nog niet gebouwd of getest |
 
-Op Linux moet je mogelijk `chrome://flags/#enable-web-bluetooth` aanzetten.
+Op Linux staat Bluetooth in de browser standaard uit: zet `chrome://flags/#enable-web-bluetooth` (in Edge `edge://flags/#enable-web-bluetooth`) aan en herstart de browser. Voor USB moet je gebruiker in de groep `dialout` zitten.
 
 ## Ontwikkelen
 
