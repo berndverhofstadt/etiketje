@@ -1,0 +1,48 @@
+# Etiketje
+
+Labels ontwerpen en via Bluetooth afdrukken op Niimbot-printers, zonder account en zonder cloud. Gemaakt voor de B3S, mobiel eerst.
+
+Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
+
+## Wat het doet
+
+- **Label herkennen.** De app leest de barcode uit de RFID-chip van de rol. Je kiest het formaat één keer; daarna kent de app die rol. Zonder leesbare chip kies je het label uit de lijst.
+- **Iconen.** Ruim 13.000 iconen, offline, doorzoekbaar in het Nederlands en het Engels. Eigen SVG's kunnen ook.
+- **Sjablonen.** Voorbeelden en eigen sjablonen passen zich aan elk formaat aan en zijn als bestand te delen.
+- **Invulvelden.** `{datum}`, `{datum+90}`, `{nr}` en `{nr:3}` in tekst, QR-code en streepjescode.
+
+## Toestellen
+
+| Toestel | Hoe | Status |
+| --- | --- | --- |
+| Windows, Linux, macOS, Android | Chrome of Edge, via Bluetooth of (pc) USB | Nog niet op een echte printer getest |
+| iPhone, iPad | iOS-app, want Safari kent geen Web Bluetooth | Nog niet gebouwd of getest |
+
+Op Linux moet je mogelijk `chrome://flags/#enable-web-bluetooth` aanzetten.
+
+## Ontwikkelen
+
+```bash
+npm ci
+npm run dev      # open met ?demo voor een printer zonder toestel, ?demo=ABC voor een rol met die barcode
+npm test
+npm run check
+npm run build    # resultaat in dist/, te hosten op elke webserver met HTTPS
+```
+
+Bluetooth in de browser werkt alleen via HTTPS of op `localhost`.
+
+### iPhone en Android
+
+`npm run sync` zet de webapp over naar `ios/` en `android/`. Zonder Mac bouw je de iPhone-app met de GitHub-workflow "iPhone-app bouwen"; het resultaat moet je nog ondertekenen met je Apple-account. Pas voor publicatie in een winkel `appId` in `capacitor.config.ts` aan naar een domein dat je bezit.
+
+## Afdrukprofiel
+
+niimbluelib heeft voor de B3S geen standaardprofiel. Etiketje gebruikt `B1`, dat volgens [gebruikers](https://github.com/MultiMote/niimbluelib/issues/1#issuecomment-3686721171) werkt. Het is te wijzigen bij Instellingen.
+
+## Nog na te meten
+
+- De vouw en de staart van de kabellabels van 25 × 76 mm. De app drukt nu beide helften van 38 mm.
+- De bedrukbare breedte op labels van 50 mm.
+
+MIT-licentie, zie ook [NOTICE.md](NOTICE.md).

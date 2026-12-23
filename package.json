@@ -1,0 +1,42 @@
+{
+  "name": "etiketje",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/build-icons.mjs",
+    "dev": "npm run icons && vite",
+    "build": "npm run icons && vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "9.0.0",
+    "@capacitor/core": "9.2.1",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/roboto-condensed": "5.3.1",
+    "@fontsource/patrick-hand": "5.3.1",
+    "@mmote/niimbluelib": "0.50.1",
+    "idb": "8.0.4",
+    "jsbarcode": "3.12.3",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@mdi/svg": "7.4.47",
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "@tabler/icons": "3.61.0",
+    "@types/node": "26.6.12",
+    "@types/web-bluetooth": "0.0.22",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  }
+}

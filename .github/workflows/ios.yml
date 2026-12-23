@@ -1,0 +1,25 @@
+# Bouwt de iPhone-app op een Mac van GitHub. Het resultaat is niet ondertekend:
+# onderteken het met een eigen Apple-account voor je het op een iPhone zet.
+name: iPhone-app bouwen
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - run: >
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release
+          -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr Etiketje-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with: { name: Etiketje-unsigned, path: Etiketje-unsigned.ipa }
