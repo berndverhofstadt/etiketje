@@ -117,6 +117,12 @@ export const designSize = (d: Pick<Design, "format" | "landscape">): { w: number
   return d.landscape ? { w: len, h: w } : { w, h: len };
 };
 
+/** Waar de delen van het hele label liggen, als fractie van de lengte: ontwerpvlak, gedraaide helft en staart. */
+export const labelParts = ({ h, fold, tail = 0 }: LabelFormat): { design: number; copy: number; tail: number } => {
+  const design = (h - tail) / (fold ? 2 : 1) / h;
+  return { design, copy: fold ? design : 0, tail: tail / h };
+};
+
 export const defaultLandscape = (format: LabelFormat): boolean => {
   const { w, h } = designSize({ format, landscape: false });
   return h > w;

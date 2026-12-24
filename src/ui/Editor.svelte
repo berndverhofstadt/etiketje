@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { designSize, refit, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
+  import { designSize, labelParts, refit, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
   import { renderDesign } from "../lib/render";
   import { text } from "../lib/starters";
   import { readImage, shareDesigns } from "./files";
@@ -21,6 +21,7 @@
   // svelte-ignore state_referenced_locally
   let saved = $state(JSON.stringify(d));
   let host: HTMLDivElement;
+  let copyHost = $state<HTMLDivElement>();
   let stage: HTMLDivElement;
   let imageInput: HTMLInputElement;
   let failed = $state<string[]>([]);
@@ -28,6 +29,11 @@
   let wifi = $state({ open: false, ssid: "", password: "" });
 
   const size = $derived(designSize(d));
+  const parts = $derived(labelParts(d.format));
+  const ratio = $derived(d.landscape ? d.format.h / d.format.w : d.format.w / d.format.h);
+  /** Plaatst een deel van het label in de lengterichting; liggend is dat van links naar rechts. */
+  const place = (start: number, part: number): string =>
+    d.landscape ? `left:${start * 100}%;width:${part * 100}%;top:0;height:100%` : `top:${start * 100}%;height:${part * 100}%;left:0;width:100%`;
   const el = $derived(d.elements.find((e) => e.id === selected));
   const dirty = $derived(JSON.stringify(d) !== saved);
 
@@ -38,6 +44,11 @@
       void renderDesign(plain, app.dpmm()).then((r) => {
         if (stale) return;
         host.replaceChildren(r.canvas);
+        if (copyHost) {
+          const copy = r.canvas.cloneNode() as HTMLCanvasElement;
+          copy.getContext("2d")!.drawImage(r.canvas, 0, 0);
+          copyHost.replaceChildren(copy);
+        }
         failed = r.failed;
       });
     });
@@ -245,29 +256,38 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <section class="canvas" onpointerdown={() => (selected = undefined)}>
-    <div class="stage" bind:this={stage} style:aspect-ratio="{size.w} / {size.h}" style:--ratio={size.w / size.h} style:background={d.format.color}>
-      <div class="render" bind:this={host}></div>
-      {#if guides.x !== undefined}<i class="gx" style:left="{(guides.x / size.w) * 100}%"></i>{/if}
-      {#if guides.y !== undefined}<i class="gy" style:top="{(guides.y / size.h) * 100}%"></i>{/if}
-      {#each d.elements as e (e.id)}
-        <div
-          class={["el", { sel: e.id === selected, bad: failed.includes(e.id) }]}
-          role="button" tabindex="0" aria-label={labelOf(e)}
-          style:left="{(e.x / size.w) * 100}%" style:top="{(e.y / size.h) * 100}%"
-          style:width="{(e.w / size.w) * 100}%" style:height="{(e.h / size.h) * 100}%"
-          onfocus={() => (selected = e.id)}
-          onpointerdown={(ev) => drag(ev, e, "move")}>
-        </div>
-      {/each}
-      {#if el}
-        <div class="handle" role="presentation" style:left="{((el.x + el.w) / size.w) * 100}%" style:top="{((el.y + el.h) / size.h) * 100}%" onpointerdown={(ev) => drag(ev, el, "resize")}></div>
+    <div class={["label", d.landscape ? "across" : "down", { long: !d.landscape && parts.design < 1 }]} style:aspect-ratio={ratio} style:--ratio={ratio} style:background={d.format.color}>
+      <div class="stage" bind:this={stage} style={place(0, parts.design)}>
+        <div class="render" bind:this={host}></div>
+        {#if guides.x !== undefined}<i class="gx" style:left="{(guides.x / size.w) * 100}%"></i>{/if}
+        {#if guides.y !== undefined}<i class="gy" style:top="{(guides.y / size.h) * 100}%"></i>{/if}
+        {#each d.elements as e (e.id)}
+          <div
+            class={["el", { sel: e.id === selected, bad: failed.includes(e.id) }]}
+            role="button" tabindex="0" aria-label={labelOf(e)}
+            style:left="{(e.x / size.w) * 100}%" style:top="{(e.y / size.h) * 100}%"
+            style:width="{(e.w / size.w) * 100}%" style:height="{(e.h / size.h) * 100}%"
+            onfocus={() => (selected = e.id)}
+            onpointerdown={(ev) => drag(ev, e, "move")}>
+          </div>
+        {/each}
+        {#if el}
+          <div class="handle" role="presentation" style:left="{((el.x + el.w) / size.w) * 100}%" style:top="{((el.y + el.h) / size.h) * 100}%" onpointerdown={(ev) => drag(ev, el, "resize")}></div>
+        {/if}
+      </div>
+      <!-- Enkel hulp op het scherm: renderForPrint tekent de tweede helft zelf en kent deze lijn niet. -->
+      {#if parts.copy}
+        <i class="fold" style={place(parts.design, 0)}></i>
+        <div class="copy" aria-hidden="true" bind:this={copyHost} style={place(parts.design, parts.copy)}></div>
       {/if}
+      {#if parts.tail}<div class="tail" aria-hidden="true" style={place(1 - parts.tail, parts.tail)}></div>{/if}
     </div>
     <div class="under row">
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (sheet = "labels")}>{d.format.w} × {d.format.h} mm, {app.formatName(d.format)}</button>
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={flip}><Ico name="rotate-clockwise" size={16} />{d.landscape ? app.t("Liggend", "Landscape") : app.t("Staand", "Portrait")}</button>
     </div>
-    {#if d.format.fold}<p class="muted note">{app.t("Vouwlabel: de andere helft krijgt automatisch dezelfde inhoud.", "Fold-over label: the other half gets the same content.")}</p>{/if}
+    {#if d.format.fold}<p class="muted note">{app.t("De andere helft krijgt dezelfde inhoud, gedraaid. De stippellijn wordt niet afgedrukt.", "The other half gets the same content, turned around. The dashed line is not printed.")}</p>{/if}
+    {#if parts.tail}<p class="muted note">{app.t("Het gearceerde stuk blijft onbedrukt.", "The hatched part stays unprinted.")}</p>{/if}
   </section>
 
   <section class="props">
@@ -367,9 +387,24 @@
   header { display: flex; align-items: center; padding: calc(6px + env(safe-area-inset-top)) 6px 6px; }
   .title { flex: 1; min-width: 0; border-color: transparent; background: none; font-weight: 600; }
   .canvas { background: var(--soft); padding: 22px 26px 12px; display: grid; justify-items: center; gap: 12px; }
-  .stage { position: relative; width: min(100%, calc(34dvh * var(--ratio))); border-radius: 5px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); touch-action: none; }
-  .render { position: absolute; inset: 0; border-radius: 5px; overflow: hidden; }
-  .render :global(canvas) { width: 100%; height: 100%; display: block; mix-blend-mode: multiply; }
+  .label { position: relative; width: min(100%, calc(var(--tall, 34dvh) * var(--ratio))); border-radius: 5px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
+  .long { --tall: 42dvh; }
+  .stage, .copy { position: absolute; background: inherit; }
+  .stage { z-index: 1; touch-action: none; }
+  .stage, .copy, .tail { border-radius: 0; }
+  .across > :first-child { border-radius: 5px 0 0 5px; }
+  .across > :last-child { border-radius: 0 5px 5px 0; }
+  .down > :first-child { border-radius: 5px 5px 0 0; }
+  .down > :last-child { border-radius: 0 0 5px 5px; }
+  .label > :only-child { border-radius: 5px; }
+  .copy { overflow: hidden; opacity: 0.55; }
+  .copy :global(canvas) { rotate: 180deg; }
+  .fold { position: absolute; z-index: 1; pointer-events: none; }
+  .across .fold { border-left: 2px dashed #14594b; margin-left: -1px; }
+  .down .fold { border-top: 2px dashed #14594b; margin-top: -1px; }
+  .tail { position: absolute; background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 8px); }
+  .render { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+  .render :global(canvas), .copy :global(canvas) { width: 100%; height: 100%; display: block; mix-blend-mode: multiply; }
   .el { position: absolute; touch-action: none; cursor: move; border-radius: 2px; }
   .el:hover { outline: 1px dashed #14594b; }
   .el.sel { outline: 2px solid #14594b; outline-offset: 1px; }
