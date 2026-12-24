@@ -84,15 +84,24 @@ export const readsRolls = (id: number | undefined): boolean => id === undefined 
 export const FALLBACK_PROFILE: PrintTaskName = "B1";
 
 export interface PrintJob {
-  pages: HTMLCanvasElement[];
+  /** Een functie wordt pas uitgevoerd als de pagina aan de beurt is, zodat een lange reeks weinig geheugen vraagt. */
+  pages: (HTMLCanvasElement | (() => Promise<HTMLCanvasElement>))[];
   /** Aantal exemplaren per pagina. */
   copies: number;
   density: number;
   labelType: LabelType;
   profile: PrintTaskName;
   onProgress: (percent: number) => void;
+  /** Stopt meteen, ook midden in een label. */
   signal: AbortSignal;
+  /** Meldt na elk label hoeveel er klaar zijn. Het volgende label vertrekt dan pas als het vorige gedrukt is. */
+  onPrinted?: (labels: number) => void;
+  /** Stopt na het label dat bezig is; enkel samen met onPrinted. */
+  finishAfter?: AbortSignal;
 }
+
+/** Bij deze profielen is de paginateller van de printer niet tussendoor op te vragen. */
+const NO_PAGE_STATUS: PrintTaskName[] = ["B21_V1", "D11_V1", "B21_L2B"];
 
 /**
  * Het protocol geeft het aantal herhalingen van een lijn door in één byte. niimbluelib splitst langere
@@ -119,6 +128,7 @@ export const print = async (client: NiimbotAbstractClient, job: PrintJob): Promi
   stopped.catch(() => {});
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last = "";
+  let printed = 0;
   const alive = (state: string) => {
     if (state === last) return;
     last = state;
@@ -127,11 +137,11 @@ export const print = async (client: NiimbotAbstractClient, job: PrintJob): Promi
   };
   const onSend = (e: PrintPacketProgressEvent) => {
     alive(`send ${e.progress}`);
-    job.onProgress(Math.round(e.progress * 0.5));
+    job.onProgress(Math.round(job.onPrinted ? ((printed + e.progress / 200) / total) * 100 : e.progress * 0.5));
   };
   const onPrint = (e: PrintProgressEvent) => {
     alive(`print ${e.page} ${e.pagePrintProgress} ${e.pageFeedProgress}`);
-    job.onProgress(50 + Math.min(50, Math.round((e.page / total) * 50)));
+    if (!job.onPrinted) job.onProgress(50 + Math.min(50, Math.round((e.page / total) * 50)));
   };
   const onDisconnect = () => fail(new Error("disconnected"));
   const onAbort = () => fail(new Error("cancelled"));
@@ -143,6 +153,12 @@ export const print = async (client: NiimbotAbstractClient, job: PrintJob): Promi
   job.signal.addEventListener("abort", onAbort);
   if (client instanceof DemoClient) client.expectPages(total);
 
+  /** De meeste profielen wachten enkel op het einde van de hele opdracht; dit wacht op één label. */
+  const pageDone = (page: number) => {
+    client.protocol.setPacketTimeout(8_000);
+    return client.protocol.waitUntilPrintFinishedByStatusPoll(page, 200).finally(() => client.protocol.setDefaultPacketTimeout());
+  };
+
   const run = async () => {
     const task = client.protocol.newPrintTask(job.profile, {
       totalPages: total,
@@ -153,11 +169,20 @@ export const print = async (client: NiimbotAbstractClient, job: PrintJob): Promi
       pageColor: PageColorType.SingleColor,
     });
     await task.printInit();
-    for (const page of job.pages) {
-      alive(`page ${job.pages.indexOf(page)}`);
+    for (const [i, source] of job.pages.entries()) {
+      alive(`page ${i}`);
+      const page = typeof source === "function" ? await Promise.race([source(), stopped]) : source;
       const image = splitRuns(ImageEncoder.encodeCanvas(page, PageColorType.SingleColor, "top"));
       await Promise.race([task.printPage(image, job.copies), stopped]);
+      if (job.onPrinted && client instanceof DemoClient) client.expectPages(printed + job.copies);
       await Promise.race([task.waitForPageFinished(), stopped]);
+      if (!job.onPrinted) continue;
+      const sent = printed + job.copies;
+      if (!NO_PAGE_STATUS.includes(job.profile)) await Promise.race([pageDone(sent), stopped]);
+      printed = sent;
+      job.onProgress(Math.round((printed / total) * 100));
+      job.onPrinted(printed);
+      if (job.finishAfter?.aborted) return;
     }
     await Promise.race([task.waitForFinished(), stopped]);
   };

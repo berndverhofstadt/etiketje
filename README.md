@@ -11,6 +11,7 @@ Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
 - **Label herkennen.** De app leest de barcode uit de RFID-chip van de rol. Je kiest het formaat één keer; daarna kent de app die rol. Dat werkt enkel op printers die de chip doorgeven. De gewone B3S (modelnummer 256, 260 of 262) doet dat niet; daar wissel je met één tik tussen je laatst gebruikte labels.
 - **Iconen.** Ruim 13.000 iconen, offline, doorzoekbaar in het Nederlands en het Engels. Eigen SVG's kunnen ook.
 - **Sjablonen.** Voorbeelden en eigen sjablonen passen zich aan elk formaat aan en zijn als bestand te delen.
+- **Bulk.** Plak een lijst of kolommen uit een rekenblad en druk in één keer voor elke regel een ander label af. Na een stop of een lege rol ga je verder waar je gebleven was.
 - **Invulvelden.** `{datum}`, `{datum+90}`, `{nr}` en `{nr:3}` in tekst, QR-code en streepjescode.
 
 ## Toestellen
