@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fromStarter, STARTERS } from "../lib/starters";
-  import { sameSize, type Design } from "../lib/model";
+  import { sameSize, sizeText, type Design } from "../lib/model";
   import Ico from "./Ico.svelte";
   import ImportActions from "./ImportActions.svelte";
   import { app } from "./state.svelte";
@@ -27,7 +27,7 @@
     <button class="open" onclick={() => onopen(d)}>
       <span class="pic"><Thumb design={d} /></span>
       <span class="name">{d.name || app.t("Zonder naam", "Untitled")}</span>
-      {#if !sameSize(d.format, app.format)}<span class="muted size">{d.format.w} × {d.format.h} mm</span>{/if}
+      {#if !sameSize(d.format, app.format)}<span class="muted size">{sizeText(d.format)} mm</span>{/if}
     </button>
     <button
       class="icon-btn del"
@@ -51,7 +51,7 @@
   <button class="roll" onclick={onlabels}>
     <span class="chip" style:background={app.format.color} style:aspect-ratio="{app.format.w} / {app.format.h}"></span>
     <span class="info">
-      <strong>{app.format.w} × {app.format.h} mm</strong>
+      <strong>{sizeText(app.format)} mm</strong>
       <span class="muted">
         {app.formatName(app.format)}{#if app.roll?.format && app.roll.barcode}, {app.t("rol herkend", "roll recognised")}{/if}{#if app.roll?.total}, {app.t(`nog ${app.roll.total - (app.roll.used ?? 0)}`, `${app.roll.total - (app.roll.used ?? 0)} left`)}{/if}
       </span>
@@ -61,7 +61,7 @@
   {#if app.quickFormats.length}
     <div class="quick" role="group" aria-label={app.t("Wissel van label", "Switch label")}>
       {#each app.quickFormats as f (f.id)}
-        <button onclick={() => app.chooseFormat(f)}><span class="dot" style:background={f.color}></span>{f.w} × {f.h} {app.formatName(f)}</button>
+        <button onclick={() => app.chooseFormat(f)}><span class="dot" style:background={f.color}></span>{sizeText(f)} {app.formatName(f)}</button>
       {/each}
     </div>
   {/if}

@@ -166,3 +166,15 @@ describe("reeks afdrukken", () => {
     await s.client.disconnect();
   });
 });
+
+test("per twee: opeenvolgende labels samen, en het laatste vult zo nodig de lege plaats", async () => {
+  const pairs = async (rows: number, copies: number, from = { row: 0, copies: 0 }) => {
+    const seen: number[][] = [];
+    for (const page of lazyPages(rows, copies, from, async (...r) => (seen.push(r), {} as HTMLCanvasElement), 2)) await page();
+    return seen;
+  };
+  expect(await pairs(4, 1)).toEqual([[0, 1], [2, 3]]);
+  expect(await pairs(3, 1)).toEqual([[0, 1], [2, 2]]);
+  expect(await pairs(2, 3)).toEqual([[0, 0], [0, 1], [1, 1]]);
+  expect(await pairs(3, 1, { row: 1, copies: 0 })).toEqual([[1, 2]]);
+});

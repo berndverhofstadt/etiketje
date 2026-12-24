@@ -4,6 +4,7 @@
   import type { Transport } from "../lib/printer";
   import Ico from "./Ico.svelte";
   import Sheet from "./Sheet.svelte";
+  import { sizeText } from "../lib/model";
   import { app } from "./state.svelte";
 
   let { onclose, onlabels }: { onclose: () => void; onlabels: () => void } = $props();
@@ -53,7 +54,7 @@
       {#if !app.readsRolls}
         <p>{app.t("Deze printer geeft niet door welke rol erin zit. Kies het label zelf; de laatst gebruikte staan klaar op het beginscherm.", "This printer does not report which roll is loaded. Pick the label yourself; recent ones are ready on the home screen.")}</p>
       {:else if app.roll?.format}
-        <p>{app.t("Label", "Label")}: {app.roll.format.w} × {app.roll.format.h} mm</p>
+        <p>{app.t("Label", "Label")}: {sizeText(app.roll.format)} mm</p>
       {:else if app.roll?.barcode}
         <p class="warn">{app.t("Deze rol is nieuw. Kies één keer het formaat.", "This roll is new. Pick its size once.")}</p>
       {:else}

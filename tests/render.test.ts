@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { BUILTIN_FORMATS, labelParts, newDesign, type Design, type El } from "../src/lib/model";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { BUILTIN_FORMATS, labelParts, newDesign, pairShapes, parseFormat, sameSize, type Design, type El } from "../src/lib/model";
 import { renderForPrint } from "../src/lib/render";
 
 /** Klein canvas met echte pixels, net genoeg voor renderForPrint. Een onbekende tekenopdracht geeft een fout. */
@@ -49,7 +49,8 @@ beforeEach(() => vi.stubGlobal("document", { createElement: () => new FakeCanvas
 afterEach(() => vi.unstubAllGlobals());
 
 const DPMM = 8;
-const cable = BUILTIN_FORMATS.find((f) => f.name === "cable-white")!;
+const cable = { ...BUILTIN_FORMATS[0], w: 25, h: 76, fold: true, tail: 0 };
+const pair = BUILTIN_FORMATS.find((f) => f.name === "cable-white")!;
 const rows = async (d: Design): Promise<string[]> => {
   const c = (await renderForPrint(d, DPMM, 1, { offsetX: 0, offsetY: 0 })) as unknown as FakeCanvas;
   return Array.from({ length: c.height }, (_, y) =>
@@ -80,4 +81,55 @@ test("de delen op het scherm volgen de vouw en de staart van het formaat", () =>
   expect(labelParts(cable)).toEqual({ design: 0.5, copy: 0.5, tail: 0 });
   expect(labelParts({ ...cable, tail: 19 })).toEqual({ design: 0.375, copy: 0.375, tail: 0.25 });
   expect(labelParts(BUILTIN_FORMATS[0])).toEqual({ design: 1, copy: 0, tail: 0 });
+});
+
+describe("kabellabels per twee", () => {
+  const box: El = { id: "a", type: "box", x: 2, y: 3, w: 6, h: 4, rot: 0, stroke: 0, fill: true };
+  const pixels = async (d: Design, mirror: boolean, second?: Design) => {
+    const c = (await renderForPrint(d, DPMM, 1, { offsetX: 0, offsetY: 0, mirror }, second && { design: second, nr: 1 })) as unknown as FakeCanvas;
+    return Array.from({ length: c.height }, (_, y) => Array.from({ length: c.width }, (_, x) => (c.data[(y * c.width + x) * 4] ? "." : "#")).join(""));
+  };
+  const cut = (r: string[], s: { x: number; y: number; w: number; h: number }) =>
+    r.slice(s.y * DPMM, (s.y + s.h) * DPMM).map((l) => l.slice(s.x * DPMM, (s.x + s.w) * DPMM));
+  const turn = (r: string[]) => r.map((l) => [...l].reverse().join("")).reverse();
+  const black = (r: string[]) => r.join("").replaceAll(".", "").length;
+
+  test.each([true, false].flatMap((landscape) => [true, false].map((mirror) => ({ landscape, mirror }))))(
+    "vier gelijke vlakken, het tweede label ondersteboven, niets op de staarten (liggend $landscape, andere kant $mirror)",
+    async ({ landscape, mirror }) => {
+      const out = await pixels({ ...newDesign(pair), landscape, elements: [box] }, mirror);
+      expect([out[0].length, out.length]).toEqual([35 * DPMM, 78 * DPMM]);
+      const [a, b, c, d] = pairShapes(mirror).filter((s) => s.kind === "panel").map((s) => cut(out, s));
+      expect(black(a)).toBe(6 * 4 * DPMM * DPMM);
+      expect(b).toEqual(a);
+      expect(c).toEqual(turn(a));
+      expect(d).toEqual(c);
+      expect(black(out)).toBe(4 * black(a));
+    },
+  );
+
+  test("op het tweede label kan iets anders staan", async () => {
+    const out = await pixels({ ...newDesign(pair), elements: [box] }, false, newDesign(pair));
+    expect(black(out)).toBe(2 * 6 * 4 * DPMM * DPMM);
+    expect(black(out.slice(39 * DPMM))).toBe(0);
+  });
+
+  test("vlakken en staarten overlappen niet en blijven op het papier", () => {
+    for (const mirror of [true, false]) {
+      const all = pairShapes(mirror);
+      expect(all).toHaveLength(6);
+      for (const s of all) expect(s.x >= 0 && s.y >= 0 && s.x + s.w <= 35 && s.y + s.h <= 78).toBe(true);
+      for (const [i, p] of all.entries())
+        for (const q of all.slice(i + 1)) {
+          const [ox, oy] = [Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y)];
+          expect(ox > 0.3 && oy > 0.3).toBe(false);
+        }
+    }
+  });
+
+  test("een gedeeld sjabloon houdt het soort label, met vaste maten", () => {
+    expect(parseFormat(JSON.parse(JSON.stringify(pair)))).toMatchObject({ pair: true, w: 35, h: 78 });
+    expect(parseFormat({ ...pair, w: 90 })).toMatchObject({ w: 35 });
+    expect(sameSize(pair, { ...pair, pair: undefined })).toBe(false);
+  });
 });

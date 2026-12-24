@@ -14,6 +14,11 @@ export interface LabelFormat {
   fold?: boolean;
   /** Stuk aan het einde (in mm) waarop niets gedrukt wordt, zoals de staart van een kabellabel. */
   tail?: number;
+  /**
+   * Kabellabels die per twee in elkaar op de rol zitten, elk met twee vlakken naast elkaar en een staart.
+   * w en h zijn dan die van het hele stuk; de printer schuift altijd twee labels tegelijk door.
+   */
+  pair?: boolean;
   custom?: boolean;
 }
 
@@ -90,16 +95,41 @@ const f = (
   extra: Partial<LabelFormat> = {},
 ): LabelFormat => ({ id: `${name}-${w}x${h}`, name, w, h, type, color, ...extra });
 
-// Van kabellabels is nog niet nagemeten waar de vouw en de staart zitten; beide zijn instelbaar in de app.
-const cable = { fold: true, tail: 0 };
+/** Maten van zo'n kabellabel volgens de tekening van de fabrikant: vlakken van 38 x 12,5 mm, staart van 40 x 8 mm. */
+const PAIR = { w: 35, h: 78, panel: { w: 12.5, h: 38 }, tail: { w: 8, h: 40 } };
+
+export interface Shape {
+  kind: "panel" | "tail";
+  /** 0 = het eerste label dat uit de printer komt, 1 = het tweede. */
+  label: 0 | 1;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** Waar de vlakken en staarten op een stuk met twee kabellabels liggen. Het tweede label is het eerste, 180 graden gedraaid. */
+export const pairShapes = (mirror: boolean): Shape[] => {
+  const { w, h, panel, tail } = PAIR;
+  const first: Shape[] = [
+    { kind: "panel", label: 0, x: 0, y: 0, ...panel },
+    { kind: "panel", label: 0, x: panel.w, y: 0, ...panel },
+    { kind: "tail", label: 0, x: (panel.w - tail.w) / 2, y: panel.h, ...tail },
+  ];
+  const both = [...first, ...first.map((s): Shape => ({ ...s, label: 1, x: w - s.x - s.w, y: h - s.y - s.h }))];
+  return mirror ? both.map((s) => ({ ...s, x: w - s.x - s.w })) : both;
+};
+const cable = { pair: true };
+export const perSheet = (f: LabelFormat): number => (f.pair ? 2 : 1);
+/** Maat zoals je ze op het label zelf ziet; bij kabellabels de twee vlakken samen, zonder staart. */
+export const sizeText = (f: LabelFormat): string => (f.pair ? `${PAIR.panel.h} × ${PAIR.panel.w * 2}` : `${f.w} × ${f.h}`);
 
 export const BUILTIN_FORMATS: LabelFormat[] = [
   f("white", 40, 30),
   f("white", 50, 30),
   f("clear", 40, 60, LabelType.Transparent, "#e9f1f5"),
-  f("cable-white", 25, 76, LabelType.WithGaps, "#ffffff", cable),
-  f("cable-yellow", 25, 76, LabelType.WithGaps, "#ffe26b", cable),
-  f("cable-blue", 25, 76, LabelType.WithGaps, "#a9d3f5", cable),
+  f("cable-white", PAIR.w, PAIR.h, LabelType.WithGaps, "#ffffff", cable),
+  f("cable-yellow", PAIR.w, PAIR.h, LabelType.WithGaps, "#ffe26b", cable),
+  f("cable-blue", PAIR.w, PAIR.h, LabelType.WithGaps, "#a9d3f5", cable),
   f("white", 30, 20),
   f("white", 40, 20),
   f("white", 50, 20),
@@ -112,8 +142,9 @@ export const BUILTIN_FORMATS: LabelFormat[] = [
 
 /** Ontwerpvlak: het deel van het label waarop je tekent. */
 export const designSize = (d: Pick<Design, "format" | "landscape">): { w: number; h: number } => {
-  const { w, h, fold, tail = 0 } = d.format;
-  const len = (h - tail) / (fold ? 2 : 1);
+  const { fold, tail = 0, pair } = d.format;
+  const { w, h } = pair ? PAIR.panel : d.format;
+  const len = pair ? h : (h - tail) / (fold ? 2 : 1);
   return d.landscape ? { w: len, h: w } : { w, h: len };
 };
 
@@ -156,7 +187,7 @@ export const refit = (d: Design, format: LabelFormat, landscape = defaultLandsca
   };
 };
 
-export const sameSize = (a: LabelFormat, b: LabelFormat): boolean => a.w === b.w && a.h === b.h && !!a.fold === !!b.fold;
+export const sameSize = (a: LabelFormat, b: LabelFormat): boolean => a.w === b.w && a.h === b.h && !!a.fold === !!b.fold && !!a.pair === !!b.pair;
 
 export const usesCounter = (d: Design): boolean => d.elements.some((e) => "text" in e && /\{nr(:\d+)?\}/.test(e.text));
 
@@ -237,6 +268,8 @@ export const parseFormat = (raw: any): LabelFormat => ({
   color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#ffffff",
   fold: raw.fold === true,
   tail: raw.tail === undefined ? 0 : num(raw.tail, 0, raw.h - 5),
+  // De maten van zo'n stuk liggen vast; andere waarden zouden een vals beeld geven.
+  ...(raw.pair === true ? { pair: true, w: PAIR.w, h: PAIR.h, fold: false, tail: 0 } : {}),
   custom: raw.custom === true,
 });
 

@@ -20,7 +20,7 @@ describe("invulvelden", () => {
 
 describe("labels", () => {
   test("vouwlabel gebruikt de helft als ontwerpvlak", () => {
-    const cable = BUILTIN_FORMATS.find((f) => f.name === "cable-white")!;
+    const cable = { ...BUILTIN_FORMATS[0], w: 25, h: 76, fold: true };
     expect(designSize(newDesign(cable))).toEqual({ w: 38, h: 25 });
     expect(designSize({ format: { ...cable, tail: 16 }, landscape: false })).toEqual({ w: 25, h: 30 });
   });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { designSize, labelParts, refit, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
+  import { designSize, labelParts, refit, sizeText, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
   import { renderDesign } from "../lib/render";
   import { text } from "../lib/starters";
   import { readImage, shareDesigns } from "./files";
@@ -29,8 +29,24 @@
   let wifi = $state({ open: false, ssid: "", password: "" });
 
   const size = $derived(designSize(d));
+  const pair = $derived(!!d.format.pair);
   const parts = $derived(labelParts(d.format));
-  const ratio = $derived(d.landscape ? d.format.h / d.format.w : d.format.w / d.format.h);
+  /** Bij kabellabels per twee toont het scherm één label: beide vlakken en het begin van de staart. */
+  const STUB = 8;
+  const whole = $derived(
+    pair ? (d.landscape ? { w: size.w + STUB, h: size.h * 2 } : { w: size.w * 2, h: size.h + STUB })
+    : d.landscape ? { w: d.format.h, h: d.format.w } : { w: d.format.w, h: d.format.h },
+  );
+  const ratio = $derived(whole.w / whole.h);
+  /** Plaatst een rechthoek in mm op het label. */
+  const at = (x: number, y: number, w: number, h: number): string =>
+    `left:${(x / whole.w) * 100}%;top:${(y / whole.h) * 100}%;width:${(w / whole.w) * 100}%;height:${(h / whole.h) * 100}%`;
+  /** Liggend draait het ontwerp een kwartslag voor het afdrukken; de linkse rand van de rol is dan onderaan. */
+  const stubAt = $derived.by(() => {
+    const far = app.settings.mirrorPair !== d.landscape;
+    const side = (far ? 1 : 0) * (d.landscape ? size.h : size.w) + (12.5 - 8) / 2;
+    return d.landscape ? at(size.w, side, STUB, 8) : at(side, size.h, 8, STUB);
+  });
   /** Plaatst een deel van het label in de lengterichting; liggend is dat van links naar rechts. */
   const place = (start: number, part: number): string =>
     d.landscape ? `left:${start * 100}%;width:${part * 100}%;top:0;height:100%` : `top:${start * 100}%;height:${part * 100}%;left:0;width:100%`;
@@ -256,8 +272,8 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <section class="canvas" onpointerdown={() => (selected = undefined)}>
-    <div class={["label", d.landscape ? "across" : "down", { long: !d.landscape && parts.design < 1 }]} style:aspect-ratio={ratio} style:--ratio={ratio} style:background={d.format.color}>
-      <div class="stage" bind:this={stage} style={place(0, parts.design)}>
+    <div class={["label", pair ? "pair" : d.landscape ? "across" : "down", { long: !d.landscape && (pair || parts.design < 1) }]} style:aspect-ratio={ratio} style:--ratio={ratio} style:--color={d.format.color}>
+      <div class="stage" bind:this={stage} style={pair ? at(0, 0, size.w, size.h) : place(0, parts.design)}>
         <div class="render" bind:this={host}></div>
         {#if guides.x !== undefined}<i class="gx" style:left="{(guides.x / size.w) * 100}%"></i>{/if}
         {#if guides.y !== undefined}<i class="gy" style:top="{(guides.y / size.h) * 100}%"></i>{/if}
@@ -276,16 +292,21 @@
         {/if}
       </div>
       <!-- Enkel hulp op het scherm: renderForPrint tekent de tweede helft zelf en kent deze lijn niet. -->
-      {#if parts.copy}
+      {#if pair}
+        <i class={d.landscape ? "fold flat" : "fold"} style={d.landscape ? at(0, size.h, size.w, 0) : at(size.w, 0, 0, size.h)}></i>
+        <div class="copy" aria-hidden="true" bind:this={copyHost} style={d.landscape ? at(0, size.h, size.w, size.h) : at(size.w, 0, size.w, size.h)}></div>
+        <div class="tail" aria-hidden="true" style={stubAt}></div>
+      {:else if parts.copy}
         <i class="fold" style={place(parts.design, 0)}></i>
         <div class="copy" aria-hidden="true" bind:this={copyHost} style={place(parts.design, parts.copy)}></div>
       {/if}
       {#if parts.tail}<div class="tail" aria-hidden="true" style={place(1 - parts.tail, parts.tail)}></div>{/if}
     </div>
     <div class="under row">
-      <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (sheet = "labels")}>{d.format.w} × {d.format.h} mm, {app.formatName(d.format)}</button>
+      <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (sheet = "labels")}>{sizeText(d.format)} mm, {app.formatName(d.format)}</button>
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={flip}><Ico name="rotate-clockwise" size={16} />{d.landscape ? app.t("Liggend", "Landscape") : app.t("Staand", "Portrait")}</button>
     </div>
+    {#if pair}<p class="muted note">{app.t("Beide vlakken krijgen dezelfde inhoud. De stippellijn en de staart worden niet bedrukt. Er komen altijd twee labels tegelijk uit de printer.", "Both panels get the same content. The dashed line and the tail are not printed. Labels always leave the printer two at a time.")}</p>{/if}
     {#if d.format.fold}<p class="muted note">{app.t("De andere helft krijgt dezelfde inhoud, rechtop na het vouwen. De stippellijn wordt niet afgedrukt.", "The other half gets the same content, upright once folded. The dashed line is not printed.")}</p>{/if}
     {#if parts.tail}<p class="muted note">{app.t("Het gearceerde stuk blijft onbedrukt.", "The hatched part stays unprinted.")}</p>{/if}
   </section>
@@ -387,9 +408,10 @@
   header { display: flex; align-items: center; padding: calc(6px + env(safe-area-inset-top)) 6px 6px; }
   .title { flex: 1; min-width: 0; border-color: transparent; background: none; font-weight: 600; }
   .canvas { background: var(--soft); padding: 22px 26px 12px; display: grid; justify-items: center; gap: 12px; }
-  .label { position: relative; width: min(100%, calc(var(--tall, 34dvh) * var(--ratio))); border-radius: 5px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
+  .label { position: relative; width: min(100%, calc(var(--tall, 34dvh) * var(--ratio))); border-radius: 5px; background: var(--color); box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
+  .pair { background: none; box-shadow: none; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.25)); }
   .long { --tall: 42dvh; }
-  .stage, .copy { position: absolute; background: inherit; }
+  .stage, .copy { position: absolute; background: var(--color); }
   .stage { z-index: 1; touch-action: none; }
   .stage, .copy, .tail { border-radius: 0; }
   .across > :first-child { border-radius: 5px 0 0 5px; }
@@ -400,9 +422,11 @@
   .copy { overflow: hidden; opacity: 0.55; }
   .down .copy :global(canvas) { rotate: 180deg; }
   .fold { position: absolute; z-index: 1; pointer-events: none; }
+  .pair .fold { border-left: 2px dashed #14594b; margin-left: -1px; }
+  .pair .fold.flat { border-left: 0; border-top: 2px dashed #14594b; margin: -1px 0 0; }
   .across .fold { border-left: 2px dashed #14594b; margin-left: -1px; }
   .down .fold { border-top: 2px dashed #14594b; margin-top: -1px; }
-  .tail { position: absolute; background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 8px); }
+  .tail { position: absolute; background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 8px) var(--color); }
   .render { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
   .render :global(canvas), .copy :global(canvas) { width: 100%; height: 100%; display: block; mix-blend-mode: multiply; }
   .el { position: absolute; touch-action: none; cursor: move; border-radius: 2px; }

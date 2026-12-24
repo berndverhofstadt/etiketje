@@ -45,7 +45,7 @@ niimbluelib heeft voor de B3S geen standaardprofiel. Etiketje gebruikt `B1`, dat
 
 ## Nog na te meten
 
-- De vouw en de staart van de kabellabels van 25 × 76 mm. De app drukt nu beide helften van 38 mm.
+- De kabellabels per twee (vlakken van 38 × 12,5 mm, staart van 40 × 8 mm). De maten komen van een tekening van de fabrikant en zijn nog niet op een echte afdruk nagemeten.
 - De bedrukbare breedte op labels van 50 mm.
 
 MIT-licentie, zie ook [NOTICE.md](NOTICE.md).

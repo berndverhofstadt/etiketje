@@ -5,6 +5,7 @@
   import Ico from "./Ico.svelte";
   import ImportActions from "./ImportActions.svelte";
   import Sheet from "./Sheet.svelte";
+  import { sizeText } from "../lib/model";
   import { app } from "./state.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -40,7 +41,7 @@
       <h3>{app.t("Onthouden rollen", "Remembered rolls")}</h3>
       {#each app.rolls as r (r.barcode)}
         <div class="rollrow">
-          <span>{r.format.w} × {r.format.h} mm, {app.formatName(r.format)}<br /><small class="muted">{r.barcode}</small></span>
+          <span>{sizeText(r.format)} mm, {app.formatName(r.format)}<br /><small class="muted">{r.barcode}</small></span>
           <button class="icon-btn" aria-label={app.t("Vergeet rol", "Forget roll")} onclick={() => app.forgetRoll(r.barcode)}><Ico name="trash" size={18} /></button>
         </div>
       {/each}

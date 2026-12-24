@@ -144,19 +144,24 @@ export const advance = (from: Position, printed: number, copies: number): Positi
   return { row: Math.floor(done / copies), copies: done % copies };
 };
 
-/** De pagina's vanaf een positie. Elke rij wordt pas getekend als ze aan de beurt is, en er blijft er één in het geheugen. */
+/** Zitten er meer labels op één stuk, dan komen opeenvolgende labels samen; schiet er op het einde één plaats over, dan
+ * komt het laatste label er nog eens op.
+ * De pagina's vanaf een positie. Elke rij wordt pas getekend als ze aan de beurt is, en er blijft er één in het geheugen. */
 export const lazyPages = (
   rows: number,
   copies: number,
   from: Position,
-  render: (row: number) => Promise<HTMLCanvasElement>,
+  render: (row: number, second: number) => Promise<HTMLCanvasElement>,
+  perPage = 1,
 ): (() => Promise<HTMLCanvasElement>)[] => {
-  let last: { row: number; canvas: HTMLCanvasElement } | undefined;
-  return Array.from({ length: labelsLeft(rows, copies, from) }, (_, i) => async () => {
-    const { row } = advance(from, i, copies);
-    if (last?.row !== row) {
+  let last: { row: number; second: number; canvas: HTMLCanvasElement } | undefined;
+  const total = labelsLeft(rows, copies, from);
+  return Array.from({ length: Math.ceil(total / perPage) }, (_, i) => async () => {
+    const { row } = advance(from, i * perPage, copies);
+    const { row: second } = advance(from, Math.min((i + 1) * perPage, total) - 1, copies);
+    if (last?.row !== row || last.second !== second) {
       if (last) last.canvas.width = last.canvas.height = 0;
-      last = { row, canvas: await render(row) };
+      last = { row, second, canvas: await render(row, second) };
     }
     return last.canvas;
   });

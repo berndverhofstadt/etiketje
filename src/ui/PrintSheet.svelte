@@ -1,8 +1,8 @@
 <script lang="ts">
   import { PrinterErrorCode, PrintError } from "@mmote/niimbluelib";
-  import { sameSize, usesCounter, type Design } from "../lib/model";
+  import { perSheet, sameSize, sizeText, usesCounter, type Design } from "../lib/model";
   import { print } from "../lib/printer";
-  import { renderForPrint } from "../lib/render";
+  import { renderForPrint, type Numbered } from "../lib/render";
   import BulkPrint, { unfinished } from "./BulkPrint.svelte";
   import Ico from "./Ico.svelte";
   import Preview from "./Preview.svelte";
@@ -28,12 +28,15 @@
   // Zit dezelfde rol erin, dan telt het type dat de chip doorgaf.
   const labelType = $derived((app.roll?.format && !mismatch ? app.roll.format : design.format).type);
 
-  const render = (d: Design, nr: number) =>
+  const per = $derived(perSheet(design.format));
+
+  const render = (d: Design, nr: number, second?: Numbered) =>
     renderForPrint($state.snapshot(d) as Design, app.dpmm(), nr, {
       headPixels: app.client?.getPrinterInfo().printheadWidth,
       offsetX: app.settings.offsetX || 0,
       offsetY: app.settings.offsetY || 0,
-    });
+      mirror: app.settings.mirrorPair,
+    }, second && { ...second, design: $state.snapshot(second.design) as Design });
 
   const messages: Record<string, [string, string]> = {
     stalled: ["De printer reageert niet meer. Kijk of de klep dicht is en er nog labels zijn.", "The printer stopped responding. Check the lid and the labels."],
@@ -57,7 +60,7 @@
     percent = 0;
     abort = new AbortController();
     try {
-      const pages = counter ? await Promise.all(Array.from({ length: copies }, (_, i) => render(design, first + i))) : [await render(design, 1)];
+      const pages = counter ? await Promise.all(Array.from({ length: copies }, (_, i) => render(design, first + i * per))) : [await render(design, 1)];
       await print(app.client, {
         pages,
         copies: counter ? 1 : copies,
@@ -69,7 +72,7 @@
       });
       percent = 100;
       app.say(app.t("Afgedrukt", "Printed"));
-      if (counter) first += copies;
+      if (counter) first += copies * per;
     } catch (e) {
       error = explain(e);
     } finally {
@@ -80,7 +83,10 @@
 
 {#snippet settings()}
   {#if mismatch && app.roll?.format}
-    <p class="warn">{app.t(`In de printer zit een label van ${app.roll.format.w} × ${app.roll.format.h} mm. Dit ontwerp is voor ${design.format.w} × ${design.format.h} mm.`, `The printer holds a ${app.roll.format.w} × ${app.roll.format.h} mm label. This design is ${design.format.w} × ${design.format.h} mm.`)}</p>
+    <p class="warn">{app.t(`In de printer zit een label van ${sizeText(app.roll.format)} mm. Dit ontwerp is voor ${sizeText(design.format)} mm.`, `The printer holds a ${sizeText(app.roll.format)} mm label. This design is ${sizeText(design.format)} mm.`)}</p>
+  {/if}
+  {#if per > 1}
+    <label class="check"><input type="checkbox" bind:checked={app.settings.mirrorPair} onchange={() => app.save()} disabled={busy} />{app.t("Staart aan de andere kant (vergelijk het voorbeeld met je rol)", "Tail on the other side (compare the preview with your roll)")}</label>
   {/if}
   <label>{app.t("Donkerheid", "Density")}: {app.settings.density}
     <input type="range" min={app.model()?.densityMin ?? 1} max={app.model()?.densityMax ?? 5} bind:value={app.settings.density} onchange={() => app.save()} disabled={busy} />
@@ -98,7 +104,7 @@
     {:else}
       <Preview {design} nr={first || 1} {render} />
       <div class="field">
-        <label for="copies">{app.t("Aantal", "Copies")}</label>
+        <label for="copies">{per > 1 ? app.t("Aantal keer twee labels", "Pairs of labels") : app.t("Aantal", "Copies")}</label>
         <div class="count">
           <button class="btn" aria-label={app.t("Minder", "Fewer")} disabled={busy || copies <= 1} onclick={() => copies--}>−</button>
           <input id="copies" type="number" inputmode="numeric" min="1" max="200" bind:value={copies} disabled={busy} />

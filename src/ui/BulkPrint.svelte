@@ -25,7 +25,8 @@
   import {
     advance, defaultMapping, detectSeparator, fieldsOf, fillDesign, findProblem, labelsLeft, lazyPages, MAX_LABELS, needsCounter, readList, type Field, type Problem,
   } from "../lib/bulk";
-  import type { Design } from "../lib/model";
+  import { perSheet, type Design } from "../lib/model";
+  import type { Numbered } from "../lib/render";
   import { print } from "../lib/printer";
   import Ico from "./Ico.svelte";
   import Preview from "./Preview.svelte";
@@ -33,7 +34,7 @@
 
   interface Props {
     design: Design;
-    render: (d: Design, nr: number) => Promise<HTMLCanvasElement>;
+    render: (d: Design, nr: number, second?: Numbered) => Promise<HTMLCanvasElement>;
     labelType: LabelType;
     explain: (e: unknown) => string;
     onprinter: () => void;
@@ -88,6 +89,10 @@
   // svelte-ignore state_referenced_locally
   let shown = $state(s.from.row);
   const page = $derived(Math.min(shown, rows.length - 1));
+  /** Hoeveel labels er samen uit de printer komen. */
+  const per = $derived(perSheet(design.format));
+  /** Het label dat op hetzelfde stuk komt als het getoonde. */
+  const partner = $derived(per > 1 && s.copies === 1 ? Math.min(page + 1, rows.length - 1) : page);
 
   let problems = $state.raw<{ row: number; problem: Problem }[]>([]);
   $effect(() => {
@@ -163,10 +168,16 @@
     const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
     try {
       await print(app.client, {
-        pages: lazyPages(all, copies, begin, (row) => {
-          shown = row;
-          return render(todo[row], nrOf(row));
-        }),
+        pages: lazyPages(
+          all,
+          copies,
+          begin,
+          (row, second) => {
+            shown = row;
+            return render(todo[row], nrOf(row), { design: todo[second], nr: nrOf(second) });
+          },
+          per,
+        ),
         copies: 1,
         density: app.settings.density,
         labelType,
@@ -175,8 +186,8 @@
         signal: new AbortController().signal,
         finishAfter: finish.signal,
         onPrinted: (n) => {
-          printed = n;
-          s.from = advance(begin, n, copies);
+          printed = Math.min(n * per, total);
+          s.from = advance(begin, printed, copies);
         },
       });
     } catch (e) {
@@ -246,10 +257,10 @@
   {/if}
 
   {#if rows.length}
-    <Preview design={designs[page]} nr={nrOf(page)} {render} />
+    <Preview design={designs[page]} nr={nrOf(page)} render={(d, nr) => render(d, nr, { design: designs[partner], nr: nrOf(partner) })} />
     <div class="pager">
       <button class="icon-btn" aria-label={app.t("Vorig label", "Previous label")} disabled={busy || page <= 0} onclick={() => (shown = page - 1)}><Ico name="chevron-left" /></button>
-      <span>{app.t("Label", "Label")} {page + 1} {app.t("van", "of")} {rows.length}</span>
+      <span>{app.t("Label", "Label")} {page + 1}{partner > page ? ` + ${partner + 1}` : ""} {app.t("van", "of")} {rows.length}</span>
       <button class="icon-btn" aria-label={app.t("Volgend label", "Next label")} disabled={busy || page >= rows.length - 1} onclick={() => (shown = page + 1)}><Ico name="chevron-right" /></button>
     </div>
     {#each groups as g (g.problem)}
@@ -267,6 +278,7 @@
       {#if counter}<label>{app.t("Eerste nummer", "First number")}<input type="number" inputmode="numeric" min="0" bind:value={s.first} disabled={busy} /></label>{/if}
     </div>
     {@render children()}
+    {#if per > 1 && left % per}<p class="muted">{app.t("Er komen altijd twee labels tegelijk uit de printer. Het laatste label wordt daarom twee keer gedrukt.", "Labels always leave the printer two at a time, so the last one is printed twice.")}</p>{/if}
     {#if tooMany}<p class="warn">{app.t(`Dit zijn ${left} labels. Druk er hoogstens ${MAX_LABELS} tegelijk af.`, `That is ${left} labels. Print at most ${MAX_LABELS} at a time.`)}</p>{/if}
   {/if}
   {#if error || stopped}<p class="warn" role="alert">{error} {stopped}</p>{/if}

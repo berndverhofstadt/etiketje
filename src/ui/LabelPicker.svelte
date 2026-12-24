@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LabelType } from "@mmote/niimbluelib";
-  import { uid, type LabelFormat } from "../lib/model";
+  import { sizeText, uid, type LabelFormat } from "../lib/model";
   import Sheet from "./Sheet.svelte";
   import { app } from "./state.svelte";
 
@@ -27,7 +27,7 @@
 {#snippet option(f: LabelFormat)}
   <button class="opt" onclick={() => onpick($state.snapshot(f) as LabelFormat)}>
     <span class="box"><span class="chip" style:background={f.color} style:width="{Math.min(56, f.w)}px" style:aspect-ratio="{f.w} / {f.h}"></span></span>
-    <strong>{f.w} × {f.h}</strong>
+    <strong>{sizeText(f)}</strong>
     <span class="muted">{app.formatName(f)}</span>
   </button>
 {/snippet}
