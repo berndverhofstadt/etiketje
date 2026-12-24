@@ -74,7 +74,9 @@ export interface Design {
   updated: number;
 }
 
-export const uid = (): string => crypto.randomUUID();
+/** Niet crypto.randomUUID: dat bestaat enkel op HTTPS, en de app moet ook via http op het thuisnetwerk openen. */
+export const uid = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 const f = (
   name: string,
