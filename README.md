@@ -1,5 +1,7 @@
 # Etiketje
 
+**Gebruik de app: https://berndverhofstadt.github.io/etiketje/** (iPhone: open dit adres in de gratis app Bluetooth Browser)
+
 Labels ontwerpen en via Bluetooth afdrukken op Niimbot-printers, zonder account en zonder cloud. Gemaakt voor de B3S, mobiel eerst.
 
 Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
