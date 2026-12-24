@@ -19,6 +19,7 @@ export interface LabelFormat {
 
 export type Rotation = 0 | 90 | 180 | 270;
 export type Align = "left" | "center" | "right";
+export type VAlign = "top" | "middle" | "bottom";
 export type FontId = "inter" | "condensed" | "hand";
 
 interface Base {
@@ -35,6 +36,8 @@ export interface TextEl extends Base {
   font: FontId;
   bold: boolean;
   align: Align;
+  /** Ontbreekt in ontwerpen van voor deze keuze bestond; dan staat de tekst in het midden. */
+  valign?: VAlign;
   /** Letterhoogte in mm; null = zo groot mogelijk binnen het kader. */
   size: number | null;
 }
@@ -197,6 +200,7 @@ const parseElement = (raw: any): El => {
         font: oneOf(raw.font, ["inter", "condensed", "hand"] as const),
         bold: raw.bold === true,
         align: oneOf(raw.align, ["left", "center", "right"] as const),
+        ...(raw.valign === undefined ? {} : { valign: oneOf(raw.valign, ["top", "middle", "bottom"] as const) }),
         size: raw.size === null ? null : num(raw.size, 0.1, 500),
       };
     case "icon":

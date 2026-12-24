@@ -295,10 +295,17 @@
               <select bind:value={() => el.font, (v) => { mark(); el.font = v; }}><option value="inter">Inter</option><option value="condensed">{app.t("Smal", "Condensed")}</option><option value="hand">{app.t("Handschrift", "Handwriting")}</option></select>
             </label>
             <div class="field"><span>{app.t("Uitlijning", "Alignment")}</span>
-              <div class="seg">
-                {#each [["left", app.t("Links", "Left")], ["center", app.t("Midden", "Centre")], ["right", app.t("Rechts", "Right")]] as [v, name] (v)}
-                  <button aria-pressed={el.align === v} onclick={() => { mark(); el.align = v as typeof el.align; }}>{name}</button>
-                {/each}
+              <div class="aligns">
+                <div class="seg" role="group" aria-label={app.t("Horizontale uitlijning", "Horizontal alignment")}>
+                  {#each [["left", app.t("Links", "Left")], ["center", app.t("Midden", "Centre")], ["right", app.t("Rechts", "Right")]] as const as [v, name] (v)}
+                    <button aria-label={name} title={name} aria-pressed={el.align === v} onclick={() => { mark(); el.align = v; }}><Ico name="align-{v}" /></button>
+                  {/each}
+                </div>
+                <div class="seg" role="group" aria-label={app.t("Verticale uitlijning", "Vertical alignment")}>
+                  {#each [["top", app.t("Boven", "Top")], ["middle", app.t("Midden", "Middle")], ["bottom", app.t("Onder", "Bottom")]] as const as [v, name] (v)}
+                    <button aria-label={name} title={name} aria-pressed={(el.valign ?? "middle") === v} onclick={() => { mark(); el.valign = v; }}><Ico name="layout-align-{v}" /></button>
+                  {/each}
+                </div>
               </div>
             </div>
           </div>
@@ -379,6 +386,8 @@
   .tools { gap: 0; margin-bottom: 6px; }
   .tools strong { flex: 1; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .aligns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .aligns button { display: grid; place-items: center; }
   .adds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .adds button { display: grid; justify-items: center; gap: 6px; padding: 14px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-weight: 600; font-size: 0.9rem; }
   footer { display: flex; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }

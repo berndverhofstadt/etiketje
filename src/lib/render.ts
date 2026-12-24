@@ -1,6 +1,6 @@
 import JsBarcode from "jsbarcode";
 import qrcode from "qrcode-generator";
-import { designSize, fillTokens, type Align, type Design, type El, type FontId, type TextEl } from "./model";
+import { designSize, fillTokens, type Align, type Design, type El, type FontId, type TextEl, type VAlign } from "./model";
 import { dither, threshold } from "./raster";
 
 export const FONTS: Record<FontId, string> = {
@@ -67,6 +67,10 @@ export const wrapText = (text: string, maxWidth: number, measure: (s: string) =>
     return [...lines, line];
   });
 
+/** Bovenkant van het tekstblok binnen het kader. */
+export const textTop = (valign: VAlign | undefined, boxHeight: number, textHeight: number): number =>
+  valign === "top" ? 0 : valign === "bottom" ? boxHeight - textHeight : (boxHeight - textHeight) / 2;
+
 const drawText = (ctx: CanvasRenderingContext2D, el: TextEl, text: string, w: number, h: number, dpmm: number): void => {
   const setFont = (px: number) => (ctx.font = `${el.bold ? 700 : 400} ${px}px ${FONTS[el.font]}`);
   const layout = (px: number) => {
@@ -92,7 +96,7 @@ const drawText = (ctx: CanvasRenderingContext2D, el: TextEl, text: string, w: nu
   ctx.textAlign = el.align;
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#000";
-  const top = (h - lines.length * px * LINE_HEIGHT) / 2;
+  const top = textTop(el.valign, h, lines.length * px * LINE_HEIGHT);
   lines.forEach((l, i) => ctx.fillText(l, x[el.align], top + (i + 0.5) * px * LINE_HEIGHT));
 };
 

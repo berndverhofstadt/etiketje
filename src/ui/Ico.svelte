@@ -1,6 +1,6 @@
 <script module lang="ts">
   const files = import.meta.glob(
-    "/node_modules/@tabler/icons/icons/outline/{x,plus,printer,trash,copy,settings,typography,icons,qrcode,barcode,photo,square,rotate-clockwise,arrow-back-up,arrow-forward-up,chevron-left,search,star,refresh,share,upload,download,bluetooth,usb,ruler-2,tag,dots,arrow-bar-up,player-play}.svg",
+    "/node_modules/@tabler/icons/icons/outline/{x,plus,printer,trash,copy,settings,typography,icons,qrcode,barcode,photo,square,rotate-clockwise,arrow-back-up,arrow-forward-up,chevron-left,search,star,refresh,share,upload,download,bluetooth,usb,ruler-2,tag,dots,arrow-bar-up,player-play,align-left,align-center,align-right,layout-align-top,layout-align-middle,layout-align-bottom}.svg",
     { query: "?raw", import: "default", eager: true },
   ) as Record<string, string>;
   const svgs = Object.fromEntries(Object.entries(files).map(([p, s]) => [p.split("/").pop()!.slice(0, -4), s]));
