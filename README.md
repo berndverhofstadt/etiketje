@@ -16,7 +16,7 @@ Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
 | Toestel | Hoe | Status |
 | --- | --- | --- |
 | Windows, Linux, macOS, Android | Chrome of Edge, via Bluetooth of (pc) USB | Getest op een B3S vanuit Edge op Linux: afdrukken via Bluetooth en USB |
-| iPhone, iPad | iOS-app, want Safari kent geen Web Bluetooth | Nog niet gebouwd of getest |
+| iPhone, iPad | Browser-app met Web Bluetooth (Bluetooth Browser, Bluefy) of de iOS-app; Safari kent geen Web Bluetooth | Nog niet bevestigd; de iOS-app bouwt wel |
 
 Op Linux staat Bluetooth in de browser standaard uit: zet `chrome://flags/#enable-web-bluetooth` (in Edge `edge://flags/#enable-web-bluetooth`) aan en herstart de browser. Voor USB moet je gebruiker in de groep `dialout` zitten.
 

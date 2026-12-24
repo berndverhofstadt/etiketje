@@ -1,6 +1,7 @@
 import type { NiimbotAbstractClient, PrintTaskName } from "@mmote/niimbluelib";
 import { BUILTIN_FORMATS, type Design, type LabelFormat } from "../lib/model";
 import { createClient, FALLBACK_PROFILE, findModel, identifyRoll, readsRolls, transports, type Roll, type Transport } from "../lib/printer";
+import { isIos } from "../lib/ios-web";
 import { all, loadSettings, put, remove, saveSettings, type CustomIcon, type KnownRoll } from "../lib/store";
 
 class AppState {
@@ -157,7 +158,9 @@ class AppState {
       // Zelf het keuzevenster sluiten is geen fout.
       const message = e instanceof Error ? e.message : String(e);
       const cancelled = (e instanceof DOMException && e.name === "NotFoundError") || /requestDevice cancell?ed/i.test(message);
-      if (!cancelled) this.error = message;
+      // Op iPhone meldt een browser een leeg of mislukt keuzevenster soms ook als "geannuleerd"; toon dat dus wel.
+      const name = e instanceof Error || e instanceof DOMException ? e.name : "";
+      if (!cancelled || isIos) this.error = isIos && name && name !== "Error" ? `${name}: ${message}` : message;
       return false;
     }
   }

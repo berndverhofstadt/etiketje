@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Capacitor } from "@capacitor/core";
+  import { isIos } from "../lib/ios-web";
   import type { Transport } from "../lib/printer";
   import Ico from "./Ico.svelte";
   import Sheet from "./Sheet.svelte";
@@ -7,7 +8,6 @@
 
   let { onclose, onlabels }: { onclose: () => void; onlabels: () => void } = $props();
   let copied = $state("");
-  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
   const isChromium = /Chrome\//.test(navigator.userAgent);
@@ -71,6 +71,9 @@
       </details>
     {:else}
       <p>{app.t("Zet de printer aan en sluit andere apps die ermee verbonden zijn, zoals de Niimbot-app.", "Turn the printer on and close other apps connected to it, such as the Niimbot app.")}</p>
+      {#if isIos && !Capacitor.isNativePlatform() && app.transports.includes("bluetooth")}
+        <p>{app.t("Kies in de lijst de naam die met B3S begint. Blijft de lijst leeg, probeer dan de gratis app Bluetooth Browser.", "Pick the name starting with B3S in the list. If the list stays empty, try the free app Bluetooth Browser.")}</p>
+      {/if}
       {#each app.transports as t (t)}
         <button class="btn primary" disabled={app.status === "connecting"} onclick={() => connect(t)}>
           <Ico name={t === "usb" ? "usb" : t === "demo" ? "player-play" : "bluetooth"} />
@@ -80,7 +83,7 @@
       {#if !app.transports.includes("bluetooth")}
         <p class="warn">
           {isIos && !Capacitor.isNativePlatform()
-            ? app.t("Safari en Chrome op iPhone kunnen niet met Bluetooth-printers praten. Gebruik de iPhone-app van Etiketje.", "Safari and Chrome on iPhone cannot talk to Bluetooth printers. Use the Etiketje iPhone app.")
+            ? app.t("Safari en Chrome op iPhone kunnen niet met Bluetooth-printers praten. Open deze pagina in de gratis app Bluetooth Browser, of gebruik de iPhone-app van Etiketje.", "Safari and Chrome on iPhone cannot talk to Bluetooth printers. Open this page in the free app Bluetooth Browser, or use the Etiketje iPhone app.")
             : flagUrl
               ? app.t("Bluetooth staat in deze browser nog uit. Open het adres hieronder in een nieuw tabblad, kies Enabled bij Web Bluetooth en herstart de browser.", "Bluetooth is still off in this browser. Open the address below in a new tab, set Web Bluetooth to Enabled and restart the browser.")
               : app.t("Deze browser ondersteunt geen Bluetooth. Gebruik Chrome of Edge.", "This browser has no Bluetooth support. Use Chrome or Edge.")}

@@ -16,6 +16,7 @@ import {
 } from "@mmote/niimbluelib";
 import { Capacitor } from "@capacitor/core";
 import { DemoClient } from "./demo";
+import { IosWebClient, isIos } from "./ios-web";
 import { BUILTIN_FORMATS, type LabelFormat } from "./model";
 import type { KnownRoll } from "./store";
 
@@ -33,7 +34,7 @@ export const createClient = async (t: Transport): Promise<NiimbotAbstractClient>
   if (t === "demo") return new DemoClient(new URLSearchParams(location.search).get("demo") || undefined);
   if (t === "usb") return new NiimbotSerialClient();
   if (Capacitor.isNativePlatform()) return new (await import("./ble-native")).NativeBleClient();
-  return new NiimbotBluetoothClient();
+  return isIos ? new IosWebClient() : new NiimbotBluetoothClient();
 };
 
 /** Wat er over de geplaatste rol bekend is. */
