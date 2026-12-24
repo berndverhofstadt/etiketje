@@ -1,28 +1,13 @@
 <script lang="ts">
   import { printTaskNames } from "@mmote/niimbluelib";
-  import { parseDesigns, type Design } from "../lib/model";
-  import { shareDesigns } from "./files";
+  import type { Design } from "../lib/model";
+  import ExportActions from "./ExportActions.svelte";
   import Ico from "./Ico.svelte";
+  import ImportActions from "./ImportActions.svelte";
   import Sheet from "./Sheet.svelte";
   import { app } from "./state.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
-  let message = $state("");
-  let input: HTMLInputElement;
-
-  const load = async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const designs = parseDesigns(await file.text());
-      for (const d of designs) await app.saveDesign(d);
-      message = app.t(`${designs.length} sjablonen toegevoegd`, `${designs.length} templates added`);
-    } catch (e) {
-      message = app.t("Dit bestand is geen geldig Etiketje-sjabloon.", "This file is not a valid Etiketje template.");
-      console.warn(e);
-    }
-    input.value = "";
-  };
 </script>
 
 <Sheet title={app.t("Instellingen", "Settings")} onclose={() => { app.save(); onclose(); }}>
@@ -32,12 +17,11 @@
     </label>
 
     <h3>{app.t("Sjablonen", "Templates")}</h3>
-    <div class="row">
-      <button class="btn" onclick={() => input.click()}><Ico name="upload" size={18} />{app.t("Open bestand", "Open file")}</button>
-      <button class="btn" disabled={!app.designs.length} onclick={() => shareDesigns($state.snapshot(app.designs) as Design[], app.t("etiketje-sjablonen", "etiketje-templates"))}><Ico name="share" size={18} />{app.t("Deel alles", "Share all")}</button>
-    </div>
-    <input bind:this={input} type="file" accept=".json,application/json" hidden onchange={load} />
-    {#if message}<p role="status">{message}</p>{/if}
+    <ImportActions />
+    {#if app.designs.length}
+      <h3>{app.t("Al je sjablonen bewaren of delen", "Save or share all your templates")}</h3>
+      <ExportActions designs={$state.snapshot(app.designs) as Design[]} name={app.t("etiketje-sjablonen", "etiketje-templates")} />
+    {/if}
 
     <h3>{app.t("Afdrukken", "Printing")}</h3>
     <label>{app.t("Afdrukprofiel", "Print profile")}

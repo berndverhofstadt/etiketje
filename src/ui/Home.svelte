@@ -2,6 +2,7 @@
   import { fromStarter, STARTERS } from "../lib/starters";
   import { sameSize, type Design } from "../lib/model";
   import Ico from "./Ico.svelte";
+  import ImportActions from "./ImportActions.svelte";
   import { app } from "./state.svelte";
   import Thumb from "./Thumb.svelte";
 
@@ -73,6 +74,7 @@
   {/if}
 
   <button class="btn primary new" onclick={onnew}><Ico name="plus" />{app.t("Leeg label", "Blank label")}</button>
+  <ImportActions onadded={() => (query = "")} />
 
   {#if app.designs.length > 5}
     <input type="search" bind:value={query} placeholder={app.t("Zoek in je sjablonen", "Search your templates")} aria-label={app.t("Zoek in je sjablonen", "Search your templates")} />
