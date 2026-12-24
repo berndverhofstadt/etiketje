@@ -7,14 +7,14 @@ const packet = (cmd: number, data: number[]): string => {
 const ascii = (s: string): number[] => [s.length, ...new TextEncoder().encode(s)];
 const u16 = (n: number): number[] => [n >> 8, n & 0xff];
 
-/** Rol in de demoprinter; `barcode` leeg betekent dat de chip niet gelezen wordt. */
+/** Rol in de demoprinter; leeg = chip onleesbaar, "geen" = een B3S die geen chips leest. */
 export const demoDump = (barcode: string, pages: number): string => {
-  const rfid = barcode
+  const rfid = barcode && barcode !== "geen"
     ? [1, 2, 3, 4, 5, 6, 7, 8, ...ascii(barcode), ...ascii("DEMO000000000001"), ...u16(276), ...u16(41), 1, ...u16(230)]
     : [0];
   const lines: [string, string][] = [
     [`03${packet(0xc1, [1])}`, packet(0xc2, [1])],
-    [packet(0x40, [8]), packet(0x48, u16(256))],
+    [packet(0x40, [8]), packet(0x48, u16(barcode === "geen" ? 262 : 272))],
     [packet(0x40, [0x0b]), packet(0x4b, ascii("DEMO").slice(1))],
     [packet(0x40, [0x0a]), packet(0x4a, [3])],
     [packet(0xdc, [3]), packet(0xde, [37, 1, 37, 7, ...u16(384), 2, 2, 1, 0])],

@@ -57,7 +57,14 @@
     </span>
     <span class="change">{app.t("Wijzig", "Change")}</span>
   </button>
-  {#if app.status === "on" && !app.roll?.format}
+  {#if app.quickFormats.length}
+    <div class="quick" role="group" aria-label={app.t("Wissel van label", "Switch label")}>
+      {#each app.quickFormats as f (f.id)}
+        <button onclick={() => app.chooseFormat(f)}><span class="dot" style:background={f.color}></span>{f.w} × {f.h} {app.formatName(f)}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if app.status === "on" && app.readsRolls && !app.roll?.format}
     <p class="warn">
       {app.roll?.barcode
         ? app.t("Nieuwe rol. Tik hierboven en kies het formaat; de app onthoudt het.", "New roll. Tap above and pick the size; the app will remember it.")
@@ -109,6 +116,9 @@
   .info strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .info .muted { font-size: 0.9rem; }
   .change { font-weight: 600; color: var(--accent); }
+  .quick { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; }
+  .quick button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; font-size: 0.9rem; }
+  .dot { width: 14px; height: 14px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
   .new { min-height: 52px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   .card { position: relative; background: var(--soft); border-radius: 14px; }

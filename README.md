@@ -6,7 +6,7 @@ Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
 
 ## Wat het doet
 
-- **Label herkennen.** De app leest de barcode uit de RFID-chip van de rol. Je kiest het formaat één keer; daarna kent de app die rol. Zonder leesbare chip kies je het label uit de lijst.
+- **Label herkennen.** De app leest de barcode uit de RFID-chip van de rol. Je kiest het formaat één keer; daarna kent de app die rol. Dat werkt enkel op printers die de chip doorgeven. De gewone B3S (modelnummer 256, 260 of 262) doet dat niet; daar wissel je met één tik tussen je laatst gebruikte labels.
 - **Iconen.** Ruim 13.000 iconen, offline, doorzoekbaar in het Nederlands en het Engels. Eigen SVG's kunnen ook.
 - **Sjablonen.** Voorbeelden en eigen sjablonen passen zich aan elk formaat aan en zijn als bestand te delen.
 - **Invulvelden.** `{datum}`, `{datum+90}`, `{nr}` en `{nr:3}` in tekst, QR-code en streepjescode.
@@ -15,7 +15,7 @@ Etiketje is een onafhankelijk project en hoort niet bij Niimbot.
 
 | Toestel | Hoe | Status |
 | --- | --- | --- |
-| Windows, Linux, macOS, Android | Chrome of Edge, via Bluetooth of (pc) USB | USB op Linux (Edge) getest op een B3S; Bluetooth nog niet |
+| Windows, Linux, macOS, Android | Chrome of Edge, via Bluetooth of (pc) USB | Getest op een B3S vanuit Edge op Linux: afdrukken via USB, verbinden via Bluetooth |
 | iPhone, iPad | iOS-app, want Safari kent geen Web Bluetooth | Nog niet gebouwd of getest |
 
 Op Linux staat Bluetooth in de browser standaard uit: zet `chrome://flags/#enable-web-bluetooth` (in Edge `edge://flags/#enable-web-bluetooth`) aan en herstart de browser. Voor USB moet je gebruiker in de groep `dialout` zitten.
@@ -24,7 +24,7 @@ Op Linux staat Bluetooth in de browser standaard uit: zet `chrome://flags/#enabl
 
 ```bash
 npm ci
-npm run dev      # open met ?demo voor een printer zonder toestel, ?demo=ABC voor een rol met die barcode
+npm run dev      # open met ?demo voor een printer zonder toestel, ?demo=ABC voor een rol met die barcode, ?demo=geen voor een B3S zonder rolherkenning
 npm test
 npm run check
 npm run build    # resultaat in dist/, te hosten op elke webserver met HTTPS

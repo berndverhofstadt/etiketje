@@ -1,6 +1,6 @@
 import type { NiimbotAbstractClient, PrintTaskName } from "@mmote/niimbluelib";
 import { BUILTIN_FORMATS, type Design, type LabelFormat } from "../lib/model";
-import { createClient, FALLBACK_PROFILE, findModel, identifyRoll, transports, type Roll, type Transport } from "../lib/printer";
+import { createClient, FALLBACK_PROFILE, findModel, identifyRoll, readsRolls, transports, type Roll, type Transport } from "../lib/printer";
 import { all, loadSettings, put, remove, saveSettings, type CustomIcon, type KnownRoll } from "../lib/store";
 
 class AppState {
@@ -107,7 +107,25 @@ class AppState {
     this.rolls = this.rolls.filter((r) => r.barcode !== barcode);
   }
 
+  /** Of de verbonden printer de chip in een rol kan lezen. */
+  readsRolls = $state(true);
+
+  /** Laatst gebruikte labels om met één tik te wisselen, als de printer het niet zelf weet. */
+  quickFormats = $derived(
+    this.roll?.format
+      ? []
+      : this.settings.recentFormats
+          .flatMap((id) => this.allFormats.find((f) => f.id === id) ?? [])
+          .filter((f) => f.id !== this.format.id)
+          .slice(0, 5),
+  );
+
   private updateRoll(client: NiimbotAbstractClient): void {
+    this.readsRolls = readsRolls(client.getPrinterInfo().modelId);
+    if (!this.readsRolls) {
+      this.roll = undefined;
+      return;
+    }
     const next = identifyRoll(client.getRfidInfo(), $state.snapshot(this.rolls) as KnownRoll[]);
     // Zonder chip blijft een handmatige keuze staan, bijvoorbeeld na elke afdruk.
     if (!next.format && !next.barcode && !this.roll?.barcode) next.format = this.roll?.format;

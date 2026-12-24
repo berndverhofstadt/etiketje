@@ -50,7 +50,9 @@
   <div class="stack">
     {#if app.status === "on"}
       <p><strong>{app.modelName()}</strong> {app.t("is verbonden", "is connected")}{#if app.battery !== undefined}, {app.t("batterij", "battery")} {app.battery}%{/if}</p>
-      {#if app.roll?.format}
+      {#if !app.readsRolls}
+        <p>{app.t("Deze printer geeft niet door welke rol erin zit. Kies het label zelf; de laatst gebruikte staan klaar op het beginscherm.", "This printer does not report which roll is loaded. Pick the label yourself; recent ones are ready on the home screen.")}</p>
+      {:else if app.roll?.format}
         <p>{app.t("Label", "Label")}: {app.roll.format.w} × {app.roll.format.h} mm</p>
       {:else if app.roll?.barcode}
         <p class="warn">{app.t("Deze rol is nieuw. Kies één keer het formaat.", "This roll is new. Pick its size once.")}</p>
@@ -58,7 +60,7 @@
         <p class="warn">{app.t("De printer las geen chip in de rol. Leg de rol recht, sluit de klep goed en lees opnieuw. Lukt het niet, kies dan zelf het label.", "The printer read no chip in the roll. Straighten the roll, close the lid firmly and read again. If that fails, pick the label yourself.")}</p>
       {/if}
       <div class="row">
-        <button class="btn" disabled={app.readingRoll} onclick={() => app.rereadRoll()}><Ico name="refresh" size={18} />{app.readingRoll ? app.t("Bezig…", "Reading…") : app.t("Lees rol opnieuw", "Read roll again")}</button>
+        {#if app.readsRolls}<button class="btn" disabled={app.readingRoll} onclick={() => app.rereadRoll()}><Ico name="refresh" size={18} />{app.readingRoll ? app.t("Bezig…", "Reading…") : app.t("Lees rol opnieuw", "Read roll again")}</button>{/if}
         <button class="btn" onclick={onlabels}><Ico name="tag" size={18} />{app.t("Kies label", "Pick label")}</button>
         <button class="btn" onclick={() => app.disconnect()}>{app.t("Verbreek", "Disconnect")}</button>
       </div>

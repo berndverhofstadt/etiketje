@@ -2,7 +2,7 @@ import { LabelType, type RawPacketSentEvent } from "@mmote/niimbluelib";
 import { expect, test } from "vitest";
 import { DemoClient } from "../src/lib/demo";
 import { BUILTIN_FORMATS } from "../src/lib/model";
-import { findModel, identifyRoll, print } from "../src/lib/printer";
+import { findModel, identifyRoll, print, readsRolls } from "../src/lib/printer";
 import { dither, threshold } from "../src/lib/raster";
 
 type Black = (x: number, y: number) => boolean;
@@ -113,4 +113,9 @@ test("modelnummer 256 is een B3S, ook al delen andere modellen het", () => {
   for (const id of [256, 260, 262]) expect(findModel(id)).toMatchObject({ model: "B3S", dpi: 203 });
   expect(findModel(4096)?.model).toBe("B1");
   expect(findModel(undefined)).toBeUndefined();
+});
+
+test("de gewone B3S leest geen rollen, de B3S_P en B3S_A wel", () => {
+  expect([256, 260, 262].map(readsRolls)).toEqual([false, false, false]);
+  expect([272, 275, 4096, undefined].map(readsRolls)).toEqual([true, true, true, true]);
 });

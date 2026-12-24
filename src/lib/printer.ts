@@ -73,6 +73,12 @@ export const findModel = (id: number | undefined): PrinterModelMeta | undefined 
   return matches.find((m) => m.model === PrinterModel.B3S) ?? matches[0];
 };
 
+/**
+ * De gewone B3S (256, 260, 262) geeft geen rolgegevens door: op elke RFID-vraag antwoordt hij "niet ondersteund",
+ * en ook in de modellenlijst van Niimbot staat hij zonder RFID. De B3S_P (272) en B3S_A (275) staan er met RFID.
+ */
+export const readsRolls = (id: number | undefined): boolean => id === undefined || ![256, 260, 262].includes(id);
+
 /** De B3S heeft in niimbluelib geen vast profiel; volgens gebruikers werkt B1. */
 export const FALLBACK_PROFILE: PrintTaskName = "B1";
 
