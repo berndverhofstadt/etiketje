@@ -238,7 +238,9 @@ export const renderForPrint = async (d: Design, dpmm: number, nr: number, layout
   const x = Math.round((outW - part.width) / 2 + layout.offsetX * dpmm);
   const y = Math.round(layout.offsetY * dpmm);
   ctx.drawImage(part, x, y);
-  if (d.format.fold) ctx.drawImage(rotate(part, 180), x, y + part.height);
+  // Gevouwen en omgedraaid als een blad moet de achterkant rechtop staan. Loopt de tekst mee met de lengte
+  // (liggend), dan is dat een gewone kopie; loopt ze over de breedte (staand), dan moet ze 180 graden draaien.
+  if (d.format.fold) ctx.drawImage(d.landscape ? part : rotate(part, 180), x, y + part.height);
   return out;
 };
 

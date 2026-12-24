@@ -286,7 +286,7 @@
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (sheet = "labels")}>{d.format.w} × {d.format.h} mm, {app.formatName(d.format)}</button>
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={flip}><Ico name="rotate-clockwise" size={16} />{d.landscape ? app.t("Liggend", "Landscape") : app.t("Staand", "Portrait")}</button>
     </div>
-    {#if d.format.fold}<p class="muted note">{app.t("De andere helft krijgt dezelfde inhoud, gedraaid. De stippellijn wordt niet afgedrukt.", "The other half gets the same content, turned around. The dashed line is not printed.")}</p>{/if}
+    {#if d.format.fold}<p class="muted note">{app.t("De andere helft krijgt dezelfde inhoud, rechtop na het vouwen. De stippellijn wordt niet afgedrukt.", "The other half gets the same content, upright once folded. The dashed line is not printed.")}</p>{/if}
     {#if parts.tail}<p class="muted note">{app.t("Het gearceerde stuk blijft onbedrukt.", "The hatched part stays unprinted.")}</p>{/if}
   </section>
 
@@ -398,7 +398,7 @@
   .down > :last-child { border-radius: 0 0 5px 5px; }
   .label > :only-child { border-radius: 5px; }
   .copy { overflow: hidden; opacity: 0.55; }
-  .copy :global(canvas) { rotate: 180deg; }
+  .down .copy :global(canvas) { rotate: 180deg; }
   .fold { position: absolute; z-index: 1; pointer-events: none; }
   .across .fold { border-left: 2px dashed #14594b; margin-left: -1px; }
   .down .fold { border-top: 2px dashed #14594b; margin-top: -1px; }

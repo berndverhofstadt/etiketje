@@ -64,14 +64,15 @@ test.each(cases)("de vouwlijn en de staart komen nooit op de afdruk (staart $tai
   expect(empty.every((r) => r === ".".repeat(25 * DPMM))).toBe(true);
 });
 
-test.each(cases)("beide helften krijgen de inhoud, de tweede gedraaid (staart $tail, liggend $landscape)", async ({ tail, landscape }) => {
+test.each(cases)("beide helften staan na het vouwen rechtop (staart $tail, liggend $landscape)", async ({ tail, landscape }) => {
   const box: El = { id: "a", type: "box", x: 2, y: 3, w: 6, h: 4, rot: 0, stroke: 0, fill: true };
   const out = await rows({ ...newDesign({ ...cable, tail }), landscape, elements: [box] });
   const half = ((76 - tail) / 2) * DPMM;
   const first = out.slice(0, half);
   const black = (r: string[]) => r.join("").replaceAll(".", "").length;
   expect(black(first)).toBe(6 * 4 * DPMM * DPMM);
-  expect(out.slice(half, 2 * half)).toEqual(first.map((r) => [...r].reverse().join("")).reverse());
+  // Liggend loopt de tekst mee met de vouwrichting: een gewone kopie. Staand draait de tweede helft 180 graden.
+  expect(out.slice(half, 2 * half)).toEqual(landscape ? first : first.map((r) => [...r].reverse().join("")).reverse());
   expect(black(out.slice(2 * half))).toBe(0);
 });
 

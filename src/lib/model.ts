@@ -10,7 +10,7 @@ export interface LabelFormat {
   h: number;
   type: LabelType;
   color: string;
-  /** Vouwlabel: de tweede helft krijgt dezelfde inhoud, 180 graden gedraaid. */
+  /** Vouwlabel: de tweede helft krijgt dezelfde inhoud, zo gedraaid dat ze na het vouwen rechtop staat. */
   fold?: boolean;
   /** Stuk aan het einde (in mm) waarop niets gedrukt wordt, zoals de staart van een kabellabel. */
   tail?: number;
