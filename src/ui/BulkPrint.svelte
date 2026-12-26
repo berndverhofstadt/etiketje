@@ -278,6 +278,7 @@
       {#if counter}<label>{app.t("Eerste nummer", "First number")}<input type="number" inputmode="numeric" min="0" bind:value={s.first} disabled={busy} /></label>{/if}
     </div>
     {@render children()}
+    {#if design.second}<p class="muted">{app.t("De lijst gebruikt het ontwerp van label 1.", "The list uses the design of label 1.")}</p>{/if}
     {#if per > 1 && left % per}<p class="muted">{app.t("Er komen altijd twee labels tegelijk uit de printer. Het laatste label wordt daarom twee keer gedrukt.", "Labels always leave the printer two at a time, so the last one is printed twice.")}</p>{/if}
     {#if tooMany}<p class="warn">{app.t(`Dit zijn ${left} labels. Druk er hoogstens ${MAX_LABELS} tegelijk af.`, `That is ${left} labels. Print at most ${MAX_LABELS} at a time.`)}</p>{/if}
   {/if}

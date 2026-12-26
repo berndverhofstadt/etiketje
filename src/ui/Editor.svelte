@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { designSize, labelParts, refit, sizeText, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
+  import { designSize, labelDesign, labelParts, pairView, refit, sizeText, uid, wifiText, type Design, type El, type LabelFormat, type Rotation } from "../lib/model";
   import { renderDesign } from "../lib/render";
   import { text } from "../lib/starters";
   import { readImage, shareDesigns } from "./files";
@@ -20,53 +20,81 @@
   let future = $state.raw<string[]>([]);
   // svelte-ignore state_referenced_locally
   let saved = $state(JSON.stringify(d));
-  let host: HTMLDivElement;
-  let copyHost = $state<HTMLDivElement>();
-  let stage: HTMLDivElement;
+  // Per label: een gewoon label heeft er één, kabellabels zitten met twee op een stuk.
+  let hosts = $state<HTMLDivElement[]>([]);
+  let copyHosts = $state<HTMLDivElement[]>([]);
+  let chosenLabel = $state<0 | 1>(0);
   let imageInput: HTMLInputElement;
-  let failed = $state<string[]>([]);
+  let bad = $state<string[][]>([[], []]);
+  const failed = $derived(bad.flat());
   let guides = $state<{ x?: number; y?: number }>({});
   let wifi = $state({ open: false, ssid: "", password: "" });
 
   const size = $derived(designSize(d));
   const pair = $derived(!!d.format.pair);
   const parts = $derived(labelParts(d.format));
-  /** Bij kabellabels per twee toont het scherm één label: beide vlakken en het begin van de staart. */
-  const STUB = 8;
-  const whole = $derived(
-    pair ? (d.landscape ? { w: size.w + STUB, h: size.h * 2 } : { w: size.w * 2, h: size.h + STUB })
-    : d.landscape ? { w: d.format.h, h: d.format.w } : { w: d.format.w, h: d.format.h },
-  );
+  const whole = $derived.by(() => {
+    const { w, h } = d.format;
+    return d.landscape ? { w: h, h: w } : { w, h };
+  });
   const ratio = $derived(whole.w / whole.h);
   /** Plaatst een rechthoek in mm op het label. */
   const at = (x: number, y: number, w: number, h: number): string =>
     `left:${(x / whole.w) * 100}%;top:${(y / whole.h) * 100}%;width:${(w / whole.w) * 100}%;height:${(h / whole.h) * 100}%`;
-  /** Liggend draait het ontwerp een kwartslag voor het afdrukken; de linkse rand van de rol is dan onderaan. */
-  const stubAt = $derived.by(() => {
-    const far = app.settings.mirrorPair !== d.landscape;
-    const side = (far ? 1 : 0) * (d.landscape ? size.h : size.w) + (12.5 - 8) / 2;
-    return d.landscape ? at(size.w, side, STUB, 8) : at(side, size.h, 8, STUB);
-  });
   /** Plaatst een deel van het label in de lengterichting; liggend is dat van links naar rechts. */
   const place = (start: number, part: number): string =>
     d.landscape ? `left:${start * 100}%;width:${part * 100}%;top:0;height:100%` : `top:${start * 100}%;height:${part * 100}%;left:0;width:100%`;
-  const el = $derived(d.elements.find((e) => e.id === selected));
+  interface Face { label: 0 | 1; main: string; copy?: string; fold?: string; tail?: string; frame?: string }
+  const faces = $derived.by((): Face[] => {
+    if (!pair)
+      return [{
+        label: 0,
+        main: place(0, parts.design),
+        ...(parts.copy ? { fold: place(parts.design, 0), copy: place(parts.design, parts.copy) } : {}),
+        ...(parts.tail ? { tail: place(1 - parts.tail, parts.tail) } : {}),
+      }];
+    const shapes = pairView(d.landscape);
+    return ([0, 1] as const).map((label) => {
+      const own = shapes.filter((s) => s.label === label);
+      const [a, b] = own.filter((s) => s.kind === "panel");
+      const tail = own.find((s) => s.kind === "tail")!;
+      return {
+        label,
+        main: at(a.x, a.y, a.w, a.h),
+        copy: at(b.x, b.y, b.w, b.h),
+        fold: d.landscape ? at(b.x, b.y, b.w, 0) : at(b.x, b.y, 0, b.h),
+        tail: at(tail.x, tail.y, tail.w, tail.h),
+        frame: d.landscape ? at(a.x, a.y, a.w, a.h * 2) : at(a.x, a.y, a.w * 2, a.h),
+      };
+    });
+  });
+  /** Het label waaraan je werkt. */
+  const active = $derived(d.second ? chosenLabel : 0);
+  const list = $derived(active && d.second ? d.second : d.elements);
+  const setList = (next: El[]) => {
+    if (active && d.second) d.second = next;
+    else d.elements = next;
+  };
+  const el = $derived(list.find((e) => e.id === selected));
   const dirty = $derived(JSON.stringify(d) !== saved);
 
   $effect(() => {
     const plain = $state.snapshot(d) as Design;
     let stale = false;
     const frame = requestAnimationFrame(() => {
-      void renderDesign(plain, app.dpmm()).then((r) => {
-        if (stale) return;
-        host.replaceChildren(r.canvas);
-        if (copyHost) {
-          const copy = r.canvas.cloneNode() as HTMLCanvasElement;
-          copy.getContext("2d")!.drawImage(r.canvas, 0, 0);
-          copyHost.replaceChildren(copy);
-        }
-        failed = r.failed;
-      });
+      for (const label of pair ? ([0, 1] as const) : ([0] as const)) {
+        void renderDesign(labelDesign(plain, label), app.dpmm(), label + 1).then((r) => {
+          if (stale) return;
+          hosts[label]?.replaceChildren(r.canvas);
+          const copyHost = copyHosts[label];
+          if (copyHost) {
+            const copy = r.canvas.cloneNode() as HTMLCanvasElement;
+            copy.getContext("2d")!.drawImage(r.canvas, 0, 0);
+            copyHost.replaceChildren(copy);
+          }
+          bad[label] = r.failed;
+        });
+      }
     });
     return () => {
       stale = true;
@@ -96,7 +124,7 @@
   // ---- Elementen ----
   const add = (e: El) => {
     mark();
-    d.elements.push(e);
+    list.push(e);
     selected = e.id;
   };
   const centered = (w: number, h: number) => ({ id: uid(), x: (size.w - w) / 2, y: (size.h - h) / 2, w, h, rot: 0 as Rotation });
@@ -124,7 +152,7 @@
   };
   const removeEl = () => {
     mark();
-    d.elements = d.elements.filter((e) => e.id !== selected);
+    setList(list.filter((e) => e.id !== selected));
     selected = undefined;
   };
   const duplicate = () => {
@@ -136,7 +164,7 @@
     if (!el) return;
     mark();
     const e = $state.snapshot(el) as El;
-    d.elements = [...d.elements.filter((x) => x.id !== e.id), e];
+    setList([...list.filter((x) => x.id !== e.id), e]);
   };
   const turn = () => {
     if (!el) return;
@@ -147,6 +175,21 @@
     el.x = cx - el.w / 2;
     el.y = cy - el.h / 2;
     el.rot = ((el.rot + 90) % 360) as Rotation;
+  };
+  /** Kiest label 1 of 2. Waren ze gelijk, dan krijgt het tweede eerst een eigen kopie. */
+  const pick = (label: 0 | 1) => {
+    if (label === active) return;
+    selected = undefined;
+    if (label && !d.second) {
+      mark();
+      d.second = ($state.snapshot(d.elements) as El[]).map((e) => ({ ...e, id: uid() }));
+    }
+    chosenLabel = label;
+  };
+  const same = () => {
+    mark();
+    selected = undefined;
+    d.second = undefined;
   };
   const setLabel = (f: LabelFormat) => {
     mark();
@@ -161,11 +204,12 @@
 
   // ---- Slepen ----
   const SNAP = 0.8;
-  const drag = (event: PointerEvent, target: El, mode: "move" | "resize") => {
+  const drag = (event: PointerEvent, target: El, mode: "move" | "resize", label: 0 | 1) => {
     event.preventDefault();
     event.stopPropagation();
+    chosenLabel = label;
     selected = target.id;
-    const box = stage.getBoundingClientRect();
+    const box = (event.currentTarget as HTMLElement).closest(".stage")!.getBoundingClientRect();
     const mm = size.w / box.width;
     const start = { px: event.clientX, py: event.clientY, x: target.x, y: target.y, w: target.w, h: target.h };
     const node = event.currentTarget as HTMLElement;
@@ -186,7 +230,7 @@
         moved = true;
         mark();
       }
-      const item = d.elements.find((x) => x.id === target.id);
+      const item = list.find((x) => x.id === target.id);
       if (!item) return;
       if (mode === "move") {
         const [x, gx] = snap(start.x + dx, item.w, size.w);
@@ -273,40 +317,50 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <section class="canvas" onpointerdown={() => (selected = undefined)}>
     <div class={["label", pair ? "pair" : d.landscape ? "across" : "down", { long: !d.landscape && (pair || parts.design < 1) }]} style:aspect-ratio={ratio} style:--ratio={ratio} style:--color={d.format.color}>
-      <div class="stage" bind:this={stage} style={pair ? at(0, 0, size.w, size.h) : place(0, parts.design)}>
-        <div class="render" bind:this={host}></div>
-        {#if guides.x !== undefined}<i class="gx" style:left="{(guides.x / size.w) * 100}%"></i>{/if}
-        {#if guides.y !== undefined}<i class="gy" style:top="{(guides.y / size.h) * 100}%"></i>{/if}
-        {#each d.elements as e (e.id)}
-          <div
-            class={["el", { sel: e.id === selected, bad: failed.includes(e.id) }]}
-            role="button" tabindex="0" aria-label={labelOf(e)}
-            style:left="{(e.x / size.w) * 100}%" style:top="{(e.y / size.h) * 100}%"
-            style:width="{(e.w / size.w) * 100}%" style:height="{(e.h / size.h) * 100}%"
-            onfocus={() => (selected = e.id)}
-            onpointerdown={(ev) => drag(ev, e, "move")}>
-          </div>
-        {/each}
-        {#if el}
-          <div class="handle" role="presentation" style:left="{((el.x + el.w) / size.w) * 100}%" style:top="{((el.y + el.h) / size.h) * 100}%" onpointerdown={(ev) => drag(ev, el, "resize")}></div>
-        {/if}
-      </div>
-      <!-- Enkel hulp op het scherm: renderForPrint tekent de tweede helft zelf en kent deze lijn niet. -->
-      {#if pair}
-        <i class={d.landscape ? "fold flat" : "fold"} style={d.landscape ? at(0, size.h, size.w, 0) : at(size.w, 0, 0, size.h)}></i>
-        <div class="copy" aria-hidden="true" bind:this={copyHost} style={d.landscape ? at(0, size.h, size.w, size.h) : at(size.w, 0, size.w, size.h)}></div>
-        <div class="tail" aria-hidden="true" style={stubAt}></div>
-      {:else if parts.copy}
-        <i class="fold" style={place(parts.design, 0)}></i>
-        <div class="copy" aria-hidden="true" bind:this={copyHost} style={place(parts.design, parts.copy)}></div>
-      {/if}
-      {#if parts.tail}<div class="tail" aria-hidden="true" style={place(1 - parts.tail, parts.tail)}></div>{/if}
+      <!-- De lijnen en de staart zijn enkel hulp op het scherm; de afdruk kent ze niet. -->
+      {#each faces as face (face.label)}
+        <div class={["stage", { linked: face.label === 1 && !d.second, on: face.label === active }]} style={face.main} onpointerdown={() => pick(face.label)}>
+          <div class="render" bind:this={hosts[face.label]}></div>
+          {#if face.label === active}
+            {#if guides.x !== undefined}<i class="gx" style:left="{(guides.x / size.w) * 100}%"></i>{/if}
+            {#if guides.y !== undefined}<i class="gy" style:top="{(guides.y / size.h) * 100}%"></i>{/if}
+          {/if}
+          {#if face.label === 0 || d.second}
+            {#each labelDesign(d, face.label).elements as e (e.id)}
+              <div
+                class={["el", { sel: e.id === selected, bad: failed.includes(e.id) }]}
+                role="button" tabindex="0" aria-label={labelOf(e)}
+                style:left="{(e.x / size.w) * 100}%" style:top="{(e.y / size.h) * 100}%"
+                style:width="{(e.w / size.w) * 100}%" style:height="{(e.h / size.h) * 100}%"
+                onfocus={() => { chosenLabel = face.label; selected = e.id; }}
+                onpointerdown={(ev) => drag(ev, e, "move", face.label)}>
+              </div>
+            {/each}
+          {/if}
+          {#if el && face.label === active}
+            <div class="handle" role="presentation" style:left="{((el.x + el.w) / size.w) * 100}%" style:top="{((el.y + el.h) / size.h) * 100}%" onpointerdown={(ev) => drag(ev, el, "resize", face.label)}></div>
+          {/if}
+        </div>
+        {#if face.fold}<i class={["fold", { flat: pair && d.landscape }]} style={face.fold}></i>{/if}
+        {#if face.copy}<div class="copy" aria-hidden="true" bind:this={copyHosts[face.label]} style={face.copy} onpointerdown={() => pick(face.label)}></div>{/if}
+        {#if face.frame}<i class={["frame", { on: face.label === active }]} style={face.frame}></i>{/if}
+        {#if face.tail}<div class="tail" aria-hidden="true" style={face.tail}></div>{/if}
+      {/each}
     </div>
+    {#if pair}
+      <div class="under row" role="presentation" onpointerdown={(e) => e.stopPropagation()}>
+        <div class="seg labels" role="group" aria-label={app.t("Welk label", "Which label")}>
+          <button aria-pressed={active === 0} onclick={() => pick(0)}>Label 1</button>
+          <button aria-pressed={active === 1} onclick={() => pick(1)}>Label 2</button>
+        </div>
+        {#if d.second}<button class="chipbtn" onclick={same}>{app.t("Label 2 gelijk aan 1", "Make 2 same as 1")}</button>{/if}
+      </div>
+    {/if}
     <div class="under row">
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (sheet = "labels")}>{sizeText(d.format)} mm, {app.formatName(d.format)}</button>
       <button class="chipbtn" onpointerdown={(e) => e.stopPropagation()} onclick={flip}><Ico name="rotate-clockwise" size={16} />{d.landscape ? app.t("Liggend", "Landscape") : app.t("Staand", "Portrait")}</button>
     </div>
-    {#if pair}<p class="muted note">{app.t("Beide vlakken krijgen dezelfde inhoud. De stippellijn en de staart worden niet bedrukt. Er komen altijd twee labels tegelijk uit de printer.", "Both panels get the same content. The dashed line and the tail are not printed. Labels always leave the printer two at a time.")}</p>{/if}
+    {#if pair}<p class="muted note">{d.second ? app.t("Elk label heeft een eigen inhoud, op beide vlakken.", "Each label has its own content, on both panels.") : app.t("Beide labels zijn gelijk. Tik op label 2 om het een andere tekst te geven.", "Both labels are the same. Tap label 2 to give it different text.")}</p>{/if}
     {#if d.format.fold}<p class="muted note">{app.t("De andere helft krijgt dezelfde inhoud, rechtop na het vouwen. De stippellijn wordt niet afgedrukt.", "The other half gets the same content, upright once folded. The dashed line is not printed.")}</p>{/if}
     {#if parts.tail}<p class="muted note">{app.t("Het gearceerde stuk blijft onbedrukt.", "The hatched part stays unprinted.")}</p>{/if}
   </section>
@@ -391,7 +445,7 @@
   <footer>
     <button class="btn" onclick={save} disabled={!dirty && app.designs.some((x) => x.id === d.id)}>{app.t("Bewaar", "Save")}</button>
     <button class="icon-btn" onclick={() => shareDesigns([$state.snapshot(d) as Design], d.name)} aria-label={app.t("Deel sjabloon", "Share template")}><Ico name="share" /></button>
-    <button class="btn primary" onclick={() => (sheet = "print")} disabled={!d.elements.length}><Ico name="printer" />{app.t("Afdrukken", "Print")}</button>
+    <button class="btn primary" onclick={() => (sheet = "print")} disabled={!d.elements.length && !d.second?.length}><Ico name="printer" />{app.t("Afdrukken", "Print")}</button>
   </footer>
 </div>
 
@@ -422,6 +476,13 @@
   .copy { overflow: hidden; opacity: 0.55; }
   .down .copy :global(canvas) { rotate: 180deg; }
   .fold { position: absolute; z-index: 1; pointer-events: none; }
+  .frame { position: absolute; z-index: 1; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+  .frame.on { box-shadow: 0 0 0 2px #14594b; }
+  .pair .stage.on { z-index: 2; }
+  .pair .tail { background: var(--color); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); border-radius: 3px; }
+  .stage.linked { opacity: 0.55; cursor: pointer; }
+  .labels { display: flex; }
+  .labels button { padding: 0 14px; min-height: 36px; white-space: nowrap; }
   .pair .fold { border-left: 2px dashed #14594b; margin-left: -1px; }
   .pair .fold.flat { border-left: 0; border-top: 2px dashed #14594b; margin: -1px 0 0; }
   .across .fold { border-left: 2px dashed #14594b; margin-left: -1px; }

@@ -1,5 +1,5 @@
 import type { NiimbotAbstractClient, PrintTaskName } from "@mmote/niimbluelib";
-import { BUILTIN_FORMATS, type Design, type LabelFormat } from "../lib/model";
+import { BUILTIN_FORMATS, currentSize, type Design, type LabelFormat } from "../lib/model";
 import { createClient, FALLBACK_PROFILE, findModel, identifyRoll, readsRolls, transports, type Roll, type Transport } from "../lib/printer";
 import { isIos } from "../lib/ios-web";
 import { all, loadSettings, put, remove, saveSettings, type CustomIcon, type KnownRoll } from "../lib/store";
@@ -50,9 +50,11 @@ class AppState {
       all("rolls"),
       all("icons"),
     ]);
+    this.designs = this.designs.map((d) => ({ ...d, format: currentSize(d.format) }));
+    this.rolls = this.rolls.map((r) => ({ ...r, format: currentSize(r.format) }));
     this.designs.sort((a, b) => b.updated - a.updated);
     const last = this.settings.recentFormats[0];
-    this.chosen = this.allFormats.find((f) => f.id === last) ?? BUILTIN_FORMATS[0];
+    this.chosen = this.allFormats.find((f) => f.id === last || (f.pair && last?.startsWith(`${f.name}-`))) ?? BUILTIN_FORMATS[0];
   }
 
   save(): void {

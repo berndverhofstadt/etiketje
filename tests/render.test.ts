@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BUILTIN_FORMATS, labelParts, newDesign, pairShapes, parseFormat, sameSize, type Design, type El } from "../src/lib/model";
+import { BUILTIN_FORMATS, labelParts, newDesign, pairShapes, pairView, parseDesigns, parseFormat, refit, sameSize, serializeDesigns, usesCounter, type Design, type El } from "../src/lib/model";
 import { renderForPrint } from "../src/lib/render";
 
 /** Klein canvas met echte pixels, net genoeg voor renderForPrint. Een onbekende tekenopdracht geeft een fout. */
@@ -85,51 +85,70 @@ test("de delen op het scherm volgen de vouw en de staart van het formaat", () =>
 
 describe("kabellabels per twee", () => {
   const box: El = { id: "a", type: "box", x: 2, y: 3, w: 6, h: 4, rot: 0, stroke: 0, fill: true };
-  const pixels = async (d: Design, mirror: boolean, second?: Design) => {
-    const c = (await renderForPrint(d, DPMM, 1, { offsetX: 0, offsetY: 0, mirror }, second && { design: second, nr: 1 })) as unknown as FakeCanvas;
+  const pixels = async (d: Design, second?: Design) => {
+    const c = (await renderForPrint(d, DPMM, 1, { offsetX: 0, offsetY: 0 }, second && { design: second, nr: 1 })) as unknown as FakeCanvas;
     return Array.from({ length: c.height }, (_, y) => Array.from({ length: c.width }, (_, x) => (c.data[(y * c.width + x) * 4] ? "." : "#")).join(""));
   };
   const cut = (r: string[], s: { x: number; y: number; w: number; h: number }) =>
     r.slice(s.y * DPMM, (s.y + s.h) * DPMM).map((l) => l.slice(s.x * DPMM, (s.x + s.w) * DPMM));
-  const turn = (r: string[]) => r.map((l) => [...l].reverse().join("")).reverse();
   const black = (r: string[]) => r.join("").replaceAll(".", "").length;
 
-  test.each([true, false].flatMap((landscape) => [true, false].map((mirror) => ({ landscape, mirror }))))(
-    "vier gelijke vlakken, het tweede label ondersteboven, niets op de staarten (liggend $landscape, andere kant $mirror)",
-    async ({ landscape, mirror }) => {
-      const out = await pixels({ ...newDesign(pair), landscape, elements: [box] }, mirror);
-      expect([out[0].length, out.length]).toEqual([35 * DPMM, 78 * DPMM]);
-      const [a, b, c, d] = pairShapes(mirror).filter((s) => s.kind === "panel").map((s) => cut(out, s));
+  test.each([true, false])(
+    "vier gelijke vlakken in dezelfde leesrichting, niets op de staarten (liggend: %s)",
+    async (landscape) => {
+      const out = await pixels({ ...newDesign(pair), landscape, elements: [box] });
+      expect([out[0].length, out.length]).toEqual([35 * DPMM, 76 * DPMM]);
+      const [a, b, c, d] = pairShapes().filter((s) => s.kind === "panel").map((s) => cut(out, s));
       expect(black(a)).toBe(6 * 4 * DPMM * DPMM);
       expect(b).toEqual(a);
-      expect(c).toEqual(turn(a));
-      expect(d).toEqual(c);
+      expect(c).toEqual(a);
+      expect(d).toEqual(a);
       expect(black(out)).toBe(4 * black(a));
     },
   );
 
   test("op het tweede label kan iets anders staan", async () => {
-    const out = await pixels({ ...newDesign(pair), elements: [box] }, false, newDesign(pair));
+    const out = await pixels({ ...newDesign(pair), elements: [box], second: [] });
     expect(black(out)).toBe(2 * 6 * 4 * DPMM * DPMM);
-    expect(black(out.slice(39 * DPMM))).toBe(0);
+    expect(black(out.slice(38 * DPMM))).toBe(0);
   });
 
   test("vlakken en staarten overlappen niet en blijven op het papier", () => {
-    for (const mirror of [true, false]) {
-      const all = pairShapes(mirror);
+    {
+      const all = pairShapes();
       expect(all).toHaveLength(6);
-      for (const s of all) expect(s.x >= 0 && s.y >= 0 && s.x + s.w <= 35 && s.y + s.h <= 78).toBe(true);
+      for (const s of all) expect(s.x >= 0 && s.y >= 0 && s.x + s.w <= 35 && s.y + s.h <= 76).toBe(true);
       for (const [i, p] of all.entries())
         for (const q of all.slice(i + 1)) {
           const [ox, oy] = [Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y)];
-          expect(ox > 0.3 && oy > 0.3).toBe(false);
+          expect(ox > 0.01 && oy > 0.01).toBe(false);
         }
     }
   });
 
   test("een gedeeld sjabloon houdt het soort label, met vaste maten", () => {
-    expect(parseFormat(JSON.parse(JSON.stringify(pair)))).toMatchObject({ pair: true, w: 35, h: 78 });
+    expect(parseFormat(JSON.parse(JSON.stringify(pair)))).toMatchObject({ pair: true, w: 35, h: 76 });
     expect(parseFormat({ ...pair, w: 90 })).toMatchObject({ w: 35 });
     expect(sameSize(pair, { ...pair, pair: undefined })).toBe(false);
+  });
+
+  test("liggend ligt label 1 links met zijn staart rechtsboven, zoals in de app van de fabrikant", () => {
+    const view = pairView(true);
+    expect(view.filter((s) => s.label === 0)).toEqual([
+      { kind: "panel", label: 0, x: 0, y: 0, w: 38, h: 12.5 },
+      { kind: "tail", label: 0, x: 38, y: 2.75, w: 38, h: 7 },
+      { kind: "panel", label: 0, x: 0, y: 12.5, w: 38, h: 12.5 },
+    ]);
+    expect(view.filter((s) => s.label === 1 && s.kind === "panel").map((s) => [s.x, s.y])).toEqual([[38, 10], [38, 22.5]]);
+  });
+
+  test("eigen inhoud van label 2 blijft bij draaien, delen en tellen", () => {
+    const text: El = { ...box, id: "t", type: "qr", text: "{nr}" } as El;
+    const d = { ...newDesign(pair), elements: [box], second: [text] };
+    expect(usesCounter(d)).toBe(true);
+    expect(refit(d, pair, !d.landscape).second).toHaveLength(1);
+    expect(refit(d, BUILTIN_FORMATS[0]).second).toBeUndefined();
+    expect(parseDesigns(serializeDesigns([d]))[0].second).toMatchObject([{ type: "qr", text: "{nr}" }]);
+    expect(parseDesigns(serializeDesigns([{ ...d, second: undefined }]))[0]).not.toHaveProperty("second");
   });
 });

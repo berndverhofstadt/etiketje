@@ -45,8 +45,6 @@ export interface Settings {
   favorites: string[];
   recents: string[];
   recentFormats: string[];
-  /** Kabellabels per twee: de staart zit aan de andere kant dan standaard. */
-  mirrorPair: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -58,7 +56,6 @@ const DEFAULTS: Settings = {
   favorites: [],
   recents: [],
   recentFormats: [],
-  mirrorPair: false,
 };
 
 export const loadSettings = (): Settings => {

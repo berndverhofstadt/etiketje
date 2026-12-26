@@ -1,6 +1,6 @@
 import JsBarcode from "jsbarcode";
 import qrcode from "qrcode-generator";
-import { designSize, fillTokens, pairShapes, type Align, type Design, type El, type FontId, type TextEl, type VAlign } from "./model";
+import { designSize, fillTokens, labelDesign, pairShapes, type Align, type Design, type El, type FontId, type TextEl, type VAlign } from "./model";
 import { dither, threshold } from "./raster";
 
 export const FONTS: Record<FontId, string> = {
@@ -221,8 +221,6 @@ export interface PrintLayout {
   headPixels?: number;
   offsetX: number;
   offsetY: number;
-  /** Kabellabels per twee: de staart zit aan de andere kant. */
-  mirror?: boolean;
 }
 
 /** Een ontwerp met het nummer voor {nr}. */
@@ -231,7 +229,7 @@ export interface Numbered {
   nr: number;
 }
 
-/** Twee kabellabels op één stuk: beide vlakken van een label krijgen dezelfde inhoud, het tweede label staat ondersteboven. */
+/** Twee kabellabels op één stuk: beide vlakken van een label krijgen dezelfde inhoud, in dezelfde leesrichting als in de editor. */
 const renderPair = async (labels: Numbered[], dpmm: number, layout: PrintLayout): Promise<HTMLCanvasElement> => {
   const { w, h } = labels[0].design.format;
   const [out, ctx] = makeCanvas(Math.round(w * dpmm), Math.round(h * dpmm));
@@ -240,8 +238,8 @@ const renderPair = async (labels: Numbered[], dpmm: number, layout: PrintLayout)
   ctx.fillRect(0, 0, out.width, out.height);
   for (const [i, { design, nr }] of labels.entries()) {
     const { canvas } = await renderDesign(design, dpmm, nr);
-    const part = rotate(canvas, ((design.landscape ? 90 : 0) + i * 180) % 360);
-    for (const s of pairShapes(!!layout.mirror)) {
+    const part = design.landscape ? rotate(canvas, 90) : canvas;
+    for (const s of pairShapes()) {
       if (s.kind !== "panel" || s.label !== i) continue;
       ctx.drawImage(part, Math.round((s.x + layout.offsetX) * dpmm), Math.round((s.y + layout.offsetY) * dpmm));
     }
@@ -251,7 +249,7 @@ const renderPair = async (labels: Numbered[], dpmm: number, layout: PrintLayout)
 
 /** Het volledige label zoals de printer het krijgt: gedraaid, gevouwen en op de breedte van de printkop. */
 export const renderForPrint = async (d: Design, dpmm: number, nr: number, layout: PrintLayout, second?: Numbered): Promise<HTMLCanvasElement> => {
-  if (d.format.pair) return renderPair([{ design: d, nr }, second ?? { design: d, nr: nr + 1 }], dpmm, layout);
+  if (d.format.pair) return renderPair([{ design: d, nr }, second ?? { design: labelDesign(d, 1), nr: nr + 1 }], dpmm, layout);
   const { canvas } = await renderDesign(d, dpmm, nr);
   const part = d.landscape ? rotate(canvas, 90) : canvas;
   const fullW = Math.round(d.format.w * dpmm);

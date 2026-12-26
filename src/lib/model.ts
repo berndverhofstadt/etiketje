@@ -79,6 +79,8 @@ export interface Design {
   /** Liggend: het ontwerp wordt bij het afdrukken een kwartslag gedraaid. */
   landscape: boolean;
   elements: El[];
+  /** Eigen inhoud van het tweede label bij kabellabels per twee; ontbreekt ze, dan is het gelijk aan het eerste. */
+  second?: El[];
   updated: number;
 }
 
@@ -95,8 +97,8 @@ const f = (
   extra: Partial<LabelFormat> = {},
 ): LabelFormat => ({ id: `${name}-${w}x${h}`, name, w, h, type, color, ...extra });
 
-/** Maten van zo'n kabellabel volgens de tekening van de fabrikant: vlakken van 38 x 12,5 mm, staart van 40 x 8 mm. */
-const PAIR = { w: 35, h: 78, panel: { w: 12.5, h: 38 }, tail: { w: 8, h: 40 } };
+/** Maten van zo'n kabellabel (T25*38+38/2L): vlakken van 38 x 12,5 mm en een staart van 38 mm. */
+const PAIR = { w: 35, h: 76, panel: { w: 12.5, h: 38 }, tail: { w: 7, h: 38 } };
 
 export interface Shape {
   kind: "panel" | "tail";
@@ -107,17 +109,25 @@ export interface Shape {
   w: number;
   h: number;
 }
-/** Waar de vlakken en staarten op een stuk met twee kabellabels liggen. Het tweede label is het eerste, 180 graden gedraaid. */
-export const pairShapes = (mirror: boolean): Shape[] => {
+/**
+ * Waar de vlakken en staarten op een stuk met twee kabellabels liggen, zoals het uit de printer komt.
+ * Het tweede label ligt 180 graden gedraaid naast de staart van het eerste.
+ */
+export const pairShapes = (): Shape[] => {
   const { w, h, panel, tail } = PAIR;
+  const left = w - 2 * panel.w;
   const first: Shape[] = [
-    { kind: "panel", label: 0, x: 0, y: 0, ...panel },
-    { kind: "panel", label: 0, x: panel.w, y: 0, ...panel },
-    { kind: "tail", label: 0, x: (panel.w - tail.w) / 2, y: panel.h, ...tail },
+    { kind: "panel", label: 0, x: left, y: 0, ...panel },
+    { kind: "panel", label: 0, x: left + panel.w, y: 0, ...panel },
+    { kind: "tail", label: 0, x: w - (panel.w + tail.w) / 2, y: panel.h, ...tail },
   ];
-  const both = [...first, ...first.map((s): Shape => ({ ...s, label: 1, x: w - s.x - s.w, y: h - s.y - s.h }))];
-  return mirror ? both.map((s) => ({ ...s, x: w - s.x - s.w })) : both;
+  return [...first, ...first.map((s): Shape => ({ ...s, label: 1, x: w - s.x - s.w, y: h - s.y - s.h }))];
 };
+/** Dezelfde delen zoals je ze in de editor ziet: liggend ligt het eerste label links, met zijn staart rechtsboven. */
+export const pairView = (landscape: boolean): Shape[] =>
+  pairShapes()
+    .map((s) => (landscape ? { ...s, x: s.y, y: PAIR.w - s.x - s.w, w: s.h, h: s.w } : s))
+    .sort((a, b) => (landscape ? a.y - b.y : a.x - b.x));
 const cable = { pair: true };
 export const perSheet = (f: LabelFormat): number => (f.pair ? 2 : 1);
 /** Maat zoals je ze op het label zelf ziet; bij kabellabels de twee vlakken samen, zonder staart. */
@@ -175,21 +185,25 @@ export const refit = (d: Design, format: LabelFormat, landscape = defaultLandsca
   const s = Math.min(to.w / from.w, to.h / from.h);
   const ox = (to.w - from.w * s) / 2;
   const oy = (to.h - from.h * s) / 2;
-  return {
-    ...d,
-    format,
-    landscape,
-    elements: d.elements.map((e) => {
+  const fit = (list: El[]) =>
+    list.map((e) => {
       const next = { ...e, x: ox + e.x * s, y: oy + e.y * s, w: e.w * s, h: e.h * s };
       if (next.type === "text" && next.size !== null) next.size *= s;
       return next;
-    }),
-  };
+    });
+  return { ...d, format, landscape, elements: fit(d.elements), second: format.pair && d.second ? fit(d.second) : undefined };
 };
 
-export const sameSize = (a: LabelFormat, b: LabelFormat): boolean => a.w === b.w && a.h === b.h && !!a.fold === !!b.fold && !!a.pair === !!b.pair;
+/** Het ontwerp van één van de twee labels op een stuk. */
+export const labelDesign = (d: Design, label: 0 | 1): Design => (label && d.second ? { ...d, elements: d.second } : d);
 
-export const usesCounter = (d: Design): boolean => d.elements.some((e) => "text" in e && /\{nr(:\d+)?\}/.test(e.text));
+/** Zet kabellabels die met eerdere maten bewaard zijn op de juiste. */
+export const currentSize = (f: LabelFormat): LabelFormat => (f.pair ? { ...f, w: PAIR.w, h: PAIR.h } : f);
+
+export const sameSize = (a: LabelFormat, b: LabelFormat): boolean => 
+  a.w === b.w && a.h === b.h && !!a.fold === !!b.fold && !!a.pair === !!b.pair;
+
+export const usesCounter = (d: Design): boolean => [...d.elements, ...(d.second ?? [])].some((e) => "text" in e && /\{nr(:\d+)?\}/.test(e.text));
 
 /** Vult {datum}, {datum+30} en {nr} of {nr:3} (met voorloopnullen) in. */
 export const fillTokens = (text: string, nr: number, now = new Date()): string =>
@@ -279,12 +293,15 @@ export const parseDesigns = (json: string): Design[] => {
   if (data?.app !== "etiketje" || !Array.isArray(data.designs)) throw new Error("not an Etiketje file");
   return data.designs.map((raw: any) => {
     if (!Array.isArray(raw.elements) || raw.elements.length > 200) throw new Error("invalid elements");
+    if (raw.second !== undefined && (!Array.isArray(raw.second) || raw.second.length > 200)) throw new Error("invalid elements");
+    const format = parseFormat(raw.format);
     return {
       id: uid(),
       name: str(raw.name, 200),
-      format: parseFormat(raw.format),
+      format,
       landscape: raw.landscape === true,
       elements: raw.elements.map(parseElement),
+      ...(format.pair && raw.second ? { second: raw.second.map(parseElement) } : {}),
       updated: Date.now(),
     };
   });

@@ -35,7 +35,6 @@
       headPixels: app.client?.getPrinterInfo().printheadWidth,
       offsetX: app.settings.offsetX || 0,
       offsetY: app.settings.offsetY || 0,
-      mirror: app.settings.mirrorPair,
     }, second && { ...second, design: $state.snapshot(second.design) as Design });
 
   const messages: Record<string, [string, string]> = {
@@ -84,9 +83,6 @@
 {#snippet settings()}
   {#if mismatch && app.roll?.format}
     <p class="warn">{app.t(`In de printer zit een label van ${sizeText(app.roll.format)} mm. Dit ontwerp is voor ${sizeText(design.format)} mm.`, `The printer holds a ${sizeText(app.roll.format)} mm label. This design is ${sizeText(design.format)} mm.`)}</p>
-  {/if}
-  {#if per > 1}
-    <label class="check"><input type="checkbox" bind:checked={app.settings.mirrorPair} onchange={() => app.save()} disabled={busy} />{app.t("Staart aan de andere kant (vergelijk het voorbeeld met je rol)", "Tail on the other side (compare the preview with your roll)")}</label>
   {/if}
   <label>{app.t("Donkerheid", "Density")}: {app.settings.density}
     <input type="range" min={app.model()?.densityMin ?? 1} max={app.model()?.densityMax ?? 5} bind:value={app.settings.density} onchange={() => app.save()} disabled={busy} />

@@ -9,7 +9,6 @@
   $effect(() => {
     // Een andere printer kan een andere resolutie hebben.
     void app.status;
-    void app.settings.mirrorPair;
     const target = host;
     let stale = false;
     void render(design, nr).then((c) => !stale && target?.replaceChildren(c));
@@ -19,7 +18,7 @@
 
 <div class="stage"><div class={["paper", { liner: design.format.pair }]} style:background={design.format.pair ? "#f3f1ea" : design.format.color} style:aspect-ratio="{design.format.w} / {design.format.h}" style:height="min(230px, {(260 * design.format.h) / design.format.w}px)">
   {#if design.format.pair}
-    {#each pairShapes(app.settings.mirrorPair) as s, i (i)}
+    {#each pairShapes() as s, i (i)}
       <i class="shape" style:background={design.format.color} style:left="{(s.x / design.format.w) * 100}%" style:top="{(s.y / design.format.h) * 100}%" style:width="{(s.w / design.format.w) * 100}%" style:height="{(s.h / design.format.h) * 100}%"></i>
     {/each}
   {/if}
